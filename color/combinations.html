@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Color Combinations – ColorHub</title>
+  <meta name="description" content="Explore all color combination schemes, blend colors, and create custom palettes."/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <style>
+    .color-input-row { display:flex;align-items:center;gap:12px;margin-bottom:1rem; }
+    .big-color-pick { width:64px;height:64px;border-radius:var(--radius-md);border:none;cursor:pointer;padding:0; }
+    .scheme-tabs { display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.5rem; }
+    .scheme-tab { padding:0.4rem 1rem;border-radius:99px;font-size:0.82rem;font-weight:600;cursor:pointer;border:1px solid var(--border-glass);background:transparent;color:var(--text-secondary);transition:var(--transition); }
+    .scheme-tab:hover,.scheme-tab.active { background:var(--primary);border-color:var(--primary);color:#fff; }
+    .result-palette { display:flex;gap:0;border-radius:var(--radius-lg);overflow:hidden;height:100px;margin-bottom:1rem;box-shadow:0 8px 32px rgba(0,0,0,0.4); }
+    .result-swatch { flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;cursor:pointer;transition:var(--transition);position:relative;overflow:hidden; }
+    .result-swatch::before { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.18) 0%,transparent 50%); }
+    .result-swatch:hover { flex:1.8; }
+    .result-swatch span { font-size:0.7rem;font-family:monospace;background:rgba(0,0,0,0.6);color:#fff;padding:2px 6px;border-radius:4px;position:relative;z-index:1; }
+    .all-combos-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1.5rem; }
+    .combo-catalog-card { background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-lg);overflow:hidden;transition:var(--transition); }
+    .combo-catalog-card:hover { transform:translateY(-5px);box-shadow:var(--shadow-card);border-color:var(--border-glow); }
+    .combo-palette-bar { height:80px;display:flex; }
+    .combo-p-swatch { flex:1; }
+    .picker-grid { display:grid;grid-template-columns:repeat(8,1fr);gap:5px;max-height:200px;overflow-y:auto;padding:4px; }
+    .picker-color { width:100%;aspect-ratio:1;border-radius:6px;cursor:pointer;transition:transform .15s;border:2px solid transparent; }
+    .picker-color:hover { transform:scale(1.15); }
+    .picker-color.selected { border-color:#fff;box-shadow:0 0 0 2px var(--primary); }
+    .slot-row { display:flex;flex-direction:column;gap:0.75rem;margin:1.25rem 0; }
+    .blend-bar { height:56px;border-radius:var(--radius-md);margin:1rem 0;transition:background .4s;box-shadow:0 4px 20px rgba(0,0,0,0.3); }
+    @media(max-width:768px){ .picker-grid{grid-template-columns:repeat(6,1fr);} .all-combos-grid{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+<div class="bg-animated"><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<nav class="navbar" id="mainNav">
+  <a href="index.html" class="nav-brand"><div class="brand-dot"></div>ColorHub</a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="catalog.html" class="nav-link">Catalog</a>
+    <a href="combinations.html" class="nav-link active">Combinations</a>
+    <a href="reservation.html" class="nav-link">Reserve</a>
+    <a href="dashboard.html" class="nav-link">Dashboard</a>
+    <a href="admin.html" class="nav-link">Admin</a>
+  </div>
+  <div class="nav-actions">
+    <span id="backendBadge" style="font-size:0.72rem;color:var(--text-muted);">🔄 Checking...</span>
+    <button class="btn btn-outline btn-sm" id="navLoginBtn" onclick="openModal('loginModal')">Login</button>
+    <button class="btn btn-primary btn-sm" id="navRegisterBtn" onclick="openModal('loginModal')">My Account</button>
+    <div id="navUserMenu" class="hidden flex items-center gap-2">
+      <div class="nav-avatar" id="navAvatar">U</div>
+    </div>
+    <button class="nav-toggle" id="navToggle">☰</button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobileMenu">
+  <a href="index.html" class="nav-link">Home</a>
+  <a href="catalog.html" class="nav-link">Catalog</a>
+  <a href="combinations.html" class="nav-link active">Combinations</a>
+  <a href="reservation.html" class="nav-link">Reserve</a>
+  <a href="dashboard.html" class="nav-link">Dashboard</a>
+  <a href="admin.html" class="nav-link">Admin</a>
+  <div class="mobile-actions">
+    <button class="btn btn-outline" onclick="openModal('loginModal')">Login</button>
+    <button class="btn btn-primary" onclick="openModal('loginModal')">Account</button>
+  </div>
+</div>
+
+<div class="page-header">
+  <div class="container">
+    <div class="section-tag">Color Science</div>
+    <h1 class="gradient-text mt-2">Color Combinations</h1>
+    <p class="text-secondary mt-2">Explore color harmony rules, blend any two colors, and build custom palettes</p>
+  </div>
+</div>
+
+<div class="section" style="padding-top:2rem;">
+<div class="container">
+
+  <!-- ── TABS ───────────────────────────────────────── -->
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:2rem;" class="fade-up" id="mainTabs">
+    <button class="scheme-tab active" onclick="showTab('generator',this)">🎨 Generator</button>
+    <button class="scheme-tab" onclick="showTab('custom',this)">✏️ Custom Builder</button>
+    <button class="scheme-tab" onclick="showTab('all',this)">🌈 All Color Combos</button>
+    <button class="scheme-tab" onclick="showTab('community',this)">👥 Community Palettes</button>
+    <button class="scheme-tab" onclick="showTab('blend',this)">🔀 Blend Tool</button>
+  </div>
+
+  <!-- ── GENERATOR TAB ──────────────────────────────── -->
+  <div id="tab-generator" class="fade-up">
+    <div class="combo-layout">
+      <!-- Left: Input -->
+      <div>
+        <div class="card mb-3">
+          <h3 style="font-weight:700;margin-bottom:1.25rem;">🎯 Pick a Base Color</h3>
+          <div class="color-input-row">
+            <input type="color" id="baseColorPicker" value="#7C3AED" class="big-color-pick" oninput="onBaseColorChange(this.value)"/>
+            <div style="flex:1;">
+              <div class="form-group" style="margin-bottom:0.5rem;">
+                <input type="text" class="form-control" id="baseHexInput" value="#7C3AED" placeholder="#RRGGBB" oninput="onHexInput(this.value)" style="font-family:monospace;font-size:1rem;font-weight:700;"/>
+              </div>
+              <div id="baseColorName" class="text-sm text-muted">Royal Amethyst</div>
+            </div>
+          </div>
+          <!-- Preview swatch -->
+          <div id="basePreview" style="height:80px;border-radius:var(--radius-md);background:#7C3AED;margin-top:0.75rem;box-shadow:0 4px 20px rgba(0,0,0,0.4);transition:background .3s;position:relative;overflow:hidden;">
+            <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.2) 0%,transparent 50%);"></div>
+          </div>
+          <!-- Quick catalog colors -->
+          <div style="margin-top:1rem;">
+            <div class="text-sm text-muted mb-2">Quick pick from catalog:</div>
+            <div class="picker-grid" id="quickPicker"></div>
+          </div>
+        </div>
+
+        <!-- Shades & Tints -->
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:0.75rem;">🌗 Tints & Shades</h3>
+          <div class="text-sm text-muted mb-2">Tints (lighter)</div>
+          <div class="shade-row" id="tintsRow"></div>
+          <div class="text-sm text-muted mt-3 mb-2">Shades (darker)</div>
+          <div class="shade-row" id="shadesRow"></div>
+        </div>
+      </div>
+
+      <!-- Right: Schemes -->
+      <div>
+        <div class="scheme-tabs" id="schemeTabs">
+          <button class="scheme-tab active" onclick="selectScheme('complementary',this)">Complementary</button>
+          <button class="scheme-tab" onclick="selectScheme('analogous',this)">Analogous</button>
+          <button class="scheme-tab" onclick="selectScheme('triadic',this)">Triadic</button>
+          <button class="scheme-tab" onclick="selectScheme('splitComplementary',this)">Split Comp.</button>
+          <button class="scheme-tab" onclick="selectScheme('tetradic',this)">Tetradic</button>
+          <button class="scheme-tab" onclick="selectScheme('monochromatic',this)">Monochromatic</button>
+        </div>
+
+        <div class="card mb-2">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+            <div>
+              <h3 style="font-weight:700;" id="schemeTitle">Complementary</h3>
+              <p class="text-sm text-secondary" id="schemeDesc">Two colors directly opposite on the color wheel.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="savePalette()">💾 Save</button>
+          </div>
+          <div class="result-palette" id="resultPalette"></div>
+          <div id="schemeSwatchInfo" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:0.5rem;margin-top:1rem;"></div>
+        </div>
+
+        <!-- All schemes preview -->
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1.25rem;">📋 All Schemes Preview</h3>
+          <div style="display:flex;flex-direction:column;gap:1rem;" id="allSchemesPreview"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CUSTOM BUILDER TAB ──────────────────────────── -->
+  <div id="tab-custom" class="hidden fade-up">
+    <div class="combo-layout">
+      <div class="card">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;">✏️ Build Your Custom Palette</h3>
+        <p class="text-sm text-secondary mb-3">Click any slot to choose a color from the catalog or enter a custom hex code.</p>
+        <div class="slot-row" id="customSlots"></div>
+        <button class="btn btn-glass w-full mt-2" onclick="addSlot()">+ Add Color Slot</button>
+        <div class="divider"></div>
+        <div class="blend-bar" id="customBlendBar"></div>
+        <div class="form-group">
+          <label class="form-label">Palette Name</label>
+          <input type="text" class="form-control" id="customPaletteName" placeholder="My Amazing Palette"/>
+        </div>
+        <div style="display:flex;gap:0.75rem;">
+          <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="saveCustomPalette()">💾 Save Palette</button>
+          <button class="btn btn-outline" onclick="clearCustomSlots()">🗑️ Clear</button>
+        </div>
+      </div>
+      <div>
+        <div class="card mb-3">
+          <h3 style="font-weight:700;margin-bottom:1rem;">📖 My Saved Palettes</h3>
+          <div id="mySavedPalettes"></div>
+        </div>
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1rem;">🎲 Random Palette</h3>
+          <p class="text-sm text-secondary mb-2">Generate a random harmonious palette instantly.</p>
+          <button class="btn btn-primary w-full" style="justify-content:center;" onclick="generateRandom()">🎲 Generate Random</button>
+          <div id="randomResult" class="mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ALL COLOR COMBOS TAB ───────────────────────── -->
+  <div id="tab-all" class="hidden fade-up">
+    <div class="section-header" style="text-align:left;margin-bottom:1.5rem;">
+      <h2 class="section-title" style="font-size:1.5rem;">🌈 All Color × Color Combinations</h2>
+      <p class="text-secondary text-sm">Every possible pairing from our 30-color catalog — <b id="comboPairCount">0</b> unique pairs</p>
+    </div>
+    <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+      <select class="form-control form-select" style="max-width:200px;" id="alCatFilter" onchange="renderAllCombos()">
+        <option value="All">All Categories</option>
+        <option value="Warm">Warm</option><option value="Cool">Cool</option>
+        <option value="Nature">Nature</option><option value="Luxury">Luxury</option><option value="Neutral">Neutral</option>
+      </select>
+      <select class="form-control form-select" style="max-width:200px;" id="alModeFilter" onchange="renderAllCombos()">
+        <option value="complementary">Complementary</option>
+        <option value="analogous">Analogous</option>
+        <option value="triadic">Triadic</option>
+        <option value="monochromatic">Monochromatic</option>
+      </select>
+    </div>
+    <div class="all-combos-grid" id="allCombosGrid"></div>
+  </div>
+
+  <!-- ── COMMUNITY TAB ─────────────────────────────── -->
+  <div id="tab-community" class="hidden fade-up">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;">
+      <h2 style="font-weight:800;font-size:1.3rem;">👥 Community Palettes</h2>
+      <button class="btn btn-primary" onclick="showTab('custom',document.querySelector('[onclick*=custom]'))">+ Create Palette</button>
+    </div>
+    <div class="community-grid" id="communityGrid"></div>
+  </div>
+
+  <!-- ── BLEND TOOL TAB ────────────────────────────── -->
+  <div id="tab-blend" class="hidden fade-up">
+    <div class="combo-layout">
+      <div class="card">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;">🔀 Color Blender</h3>
+        <div class="form-group">
+          <label class="form-label">Color A</label>
+          <div class="color-input-row">
+            <input type="color" id="blendColorA" value="#7C3AED" class="big-color-pick" oninput="updateBlend()"/>
+            <input type="text" class="form-control" id="blendHexA" value="#7C3AED" style="font-family:monospace;" oninput="document.getElementById('blendColorA').value=this.value;updateBlend()"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Color B</label>
+          <div class="color-input-row">
+            <input type="color" id="blendColorB" value="#EC4899" class="big-color-pick" oninput="updateBlend()"/>
+            <input type="text" class="form-control" id="blendHexB" value="#EC4899" style="font-family:monospace;" oninput="document.getElementById('blendColorB').value=this.value;updateBlend()"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Blend Ratio: <b id="blendRatioLabel">50%</b></label>
+          <input type="range" class="range-slider" id="blendRatio" min="0" max="100" value="50" oninput="document.getElementById('blendRatioLabel').textContent=this.value+'%';updateBlend()"/>
+        </div>
+        <div class="blend-bar" id="blendResultBar"></div>
+        <div style="display:flex;align-items:center;gap:1rem;padding:1rem;background:var(--bg-glass);border-radius:var(--radius-md);">
+          <div id="blendResultSwatch" style="width:56px;height:56px;border-radius:var(--radius-sm);flex-shrink:0;box-shadow:0 4px 16px rgba(0,0,0,0.3);"></div>
+          <div>
+            <div style="font-weight:700;font-size:1.1rem;" id="blendResultHex">#AB42C3</div>
+            <div class="text-sm text-muted" id="blendResultRgb">rgb(171,66,195)</div>
+          </div>
+          <button class="btn btn-glass btn-sm" id="blendCopyBtn">📋 Copy</button>
+        </div>
+      </div>
+      <div>
+        <div class="card mb-3">
+          <h3 style="font-weight:700;margin-bottom:1rem;">🌈 Gradient Steps</h3>
+          <p class="text-sm text-secondary mb-3">8-step gradient between Color A and Color B</p>
+          <div style="display:flex;height:60px;border-radius:var(--radius-md);overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.3);" id="gradientSteps"></div>
+          <div style="display:flex;gap:4px;margin-top:0.5rem;flex-wrap:wrap;" id="gradientHexes"></div>
+        </div>
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1rem;">🖌️ Mix from Catalog</h3>
+          <p class="text-sm text-secondary mb-2">Pick two catalog colors to instantly blend:</p>
+          <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <select class="form-control form-select" style="flex:1;" id="mixColorA" onchange="mixFromCatalog()">
+              <option value="">Color A</option>
+            </select>
+            <span style="font-size:1.5rem;">+</span>
+            <select class="form-control form-select" style="flex:1;" id="mixColorB" onchange="mixFromCatalog()">
+              <option value="">Color B</option>
+            </select>
+          </div>
+          <div id="mixResult" class="mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- Color Picker Modal -->
+<div class="modal-overlay" id="colorPickerModal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-header">
+      <div class="modal-title">🎨 Choose a Color</div>
+      <button class="modal-close" onclick="closeModal('colorPickerModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Custom HEX</label>
+      <div class="color-input-row">
+        <input type="color" id="modalColorPick" style="width:56px;height:44px;border:none;border-radius:8px;cursor:pointer;" oninput="document.getElementById('modalHexInput').value=this.value"/>
+        <input type="text" class="form-control" id="modalHexInput" placeholder="#FF0000" style="font-family:monospace;"/>
+      </div>
+    </div>
+    <div class="text-sm text-muted mb-2">Or pick from catalog:</div>
+    <div class="picker-grid" id="modalPickerGrid"></div>
+    <button class="btn btn-primary w-full mt-3" style="justify-content:center;" onclick="applyPickedColor()">Apply Color</button>
+  </div>
+</div>
+
+<!-- Login Modal -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header"><div class="modal-title">👋 Login</div><button class="modal-close" onclick="closeModal('loginModal')">✕</button></div>
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="loginEmail" value="admin@colorhub.com" required/></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="loginPassword" value="admin123" required/></div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Login</button>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+<script>
+// ── State ─────────────────────────────────────────────
+let baseColor = '#7C3AED';
+let currentScheme = 'complementary';
+let activeSlotIndex = -1;
+let customSlots = ['#7C3AED','#EC4899','#06B6D4'];
+
+const SCHEME_INFO = {
+  complementary:    { desc:'Two colors directly opposite on the color wheel.', fn: h => [h, ColorMath.complementary(h)] },
+  analogous:        { desc:'Three colors adjacent on the color wheel.', fn: h => [h, ...ColorMath.analogous(h)] },
+  triadic:          { desc:'Three evenly spaced colors — vibrant.', fn: h => [h, ...ColorMath.triadic(h)] },
+  splitComplementary:{ desc:'Base + two colors adjacent to its complement.', fn: h => [h, ...ColorMath.splitComp(h)] },
+  tetradic:         { desc:'Four colors forming a rectangle on the wheel.', fn: h => [h, ...ColorMath.tetradic(h)] },
+  monochromatic:    { desc:'Different tones and shades of one hue.', fn: h => ColorMath.monochromatic(h) },
+};
+
+// ── Tab switching ─────────────────────────────────────
+function showTab(name, btn) {
+  ['generator','custom','all','community','blend'].forEach(t=>{
+    document.getElementById('tab-'+t).classList.toggle('hidden', t!==name);
+  });
+  document.querySelectorAll('#mainTabs .scheme-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(name==='all') renderAllCombos();
+  if(name==='community') renderCommunity();
+  if(name==='blend') { updateBlend(); populateMixSelects(); }
+  if(name==='custom') { renderCustomSlots(); renderSavedPalettes(); }
+}
+
+// ── Generator ────────────────────────────────────────
+function onBaseColorChange(hex) {
+  baseColor = hex.toUpperCase();
+  document.getElementById('baseHexInput').value = baseColor;
+  document.getElementById('basePreview').style.background = baseColor;
+  updateScheme();
+  updateTintsShades();
+}
+function onHexInput(val) {
+  if(/^#[0-9A-Fa-f]{6}$/.test(val)) {
+    baseColor = val.toUpperCase();
+    document.getElementById('baseColorPicker').value = baseColor;
+    document.getElementById('basePreview').style.background = baseColor;
+    updateScheme(); updateTintsShades();
+  }
+}
+function selectScheme(name, btn) {
+  currentScheme = name;
+  document.querySelectorAll('#schemeTabs .scheme-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  updateScheme();
+}
+function updateScheme() {
+  const info = SCHEME_INFO[currentScheme];
+  document.getElementById('schemeTitle').textContent = currentScheme.replace(/([A-Z])/g,' $1').trim();
+  document.getElementById('schemeDesc').textContent = info.desc;
+  const colors = info.fn(baseColor);
+  const palette = document.getElementById('resultPalette');
+  palette.innerHTML = colors.map(c=>`<div class="result-swatch" style="background:${c};" title="${c}" onclick="copyToClipboard('${c}')"><span>${c}</span></div>`).join('');
+  document.getElementById('schemeSwatchInfo').innerHTML = colors.map(c=>{
+    const {r,g,b}=hexToRgb(c);
+    const textC = ColorMath.getTextColor(c);
+    return `<div style="background:${c};border-radius:var(--radius-sm);padding:0.75rem 1rem;cursor:pointer;" onclick="copyToClipboard('${c}')">
+      <div style="color:${textC};font-weight:800;font-family:monospace;font-size:0.85rem;">${c}</div>
+      <div style="color:${textC};opacity:0.7;font-size:0.72rem;">rgb(${r},${g},${b})</div>
+    </div>`;
+  }).join('');
+  renderAllSchemesPreview();
+}
+function updateTintsShades() {
+  const tintsEl = document.getElementById('tintsRow');
+  const shadesEl = document.getElementById('shadesRow');
+  const tints = ColorMath.tints(baseColor);
+  const shades = ColorMath.shades(baseColor);
+  tintsEl.innerHTML = tints.map(c=>`<div class="shade-chip" style="background:${c};" title="${c}" onclick="copyToClipboard('${c}')"></div>`).join('');
+  shadesEl.innerHTML = shades.map(c=>`<div class="shade-chip" style="background:${c};" title="${c}" onclick="copyToClipboard('${c}')"></div>`).join('');
+}
+function renderAllSchemesPreview() {
+  const el = document.getElementById('allSchemesPreview');
+  el.innerHTML = Object.entries(SCHEME_INFO).map(([name,info])=>{
+    const colors = info.fn(baseColor);
+    const label = name.replace(/([A-Z])/g,' $1').trim();
+    return `<div style="display:flex;align-items:center;gap:1rem;cursor:pointer;" onclick="selectScheme('${name}',null);document.querySelectorAll('#schemeTabs .scheme-tab').forEach((b,i)=>b.classList.toggle('active',['complementary','analogous','triadic','splitComplementary','tetradic','monochromatic'][i]==='${name}'))">
+      <span style="min-width:130px;font-size:0.82rem;font-weight:600;color:var(--text-muted);">${label}</span>
+      <div style="display:flex;gap:4px;flex:1;">${colors.map(c=>`<div style="flex:1;height:32px;border-radius:6px;background:${c};"></div>`).join('')}</div>
+    </div>`;
+  }).join('');
+}
+function renderQuickPicker() {
+  const g = document.getElementById('quickPicker');
+  g.innerHTML = CRS.colors.map(c=>`<div class="picker-color" style="background:${c.hex};" title="${c.name}" onclick="onBaseColorChange('${c.hex}');document.getElementById('baseColorPicker').value='${c.hex}';"></div>`).join('');
+}
+
+// ── Custom Builder ─────────────────────────────────────
+function renderCustomSlots() {
+  const el = document.getElementById('customSlots');
+  el.innerHTML = customSlots.map((hex,i)=>`
+    <div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;background:var(--bg-glass);border:1.5px solid ${hex};border-radius:var(--radius-md);">
+      <div style="width:52px;height:52px;border-radius:var(--radius-sm);background:${hex};flex-shrink:0;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.3);" onclick="openPickerFor(${i})"></div>
+      <div style="flex:1;">
+        <div style="font-weight:700;">${CRS.colors.find(c=>c.hex===hex)?.name||'Custom Color'}</div>
+        <div style="font-family:monospace;font-size:0.82rem;color:var(--text-muted);">${hex}</div>
+      </div>
+      <button class="btn btn-glass btn-sm" onclick="customSlots.splice(${i},1);renderCustomSlots();updateBlendBar()">✕</button>
+    </div>`).join('');
+  updateBlendBar();
+}
+function addSlot() {
+  if(customSlots.length>=8){Toast.show('Max 8','Maximum 8 colors per palette.','warning');return;}
+  customSlots.push('#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0').toUpperCase());
+  renderCustomSlots();
+}
+function clearCustomSlots() { customSlots=['#7C3AED','#EC4899','#06B6D4']; renderCustomSlots(); }
+function openPickerFor(idx) {
+  activeSlotIndex = idx;
+  renderModalPicker();
+  document.getElementById('modalHexInput').value = customSlots[idx];
+  document.getElementById('modalColorPick').value = customSlots[idx];
+  openModal('colorPickerModal');
+}
+function applyPickedColor() {
+  const hex = document.getElementById('modalHexInput').value;
+  if(/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+    if(activeSlotIndex>=0) { customSlots[activeSlotIndex]=hex.toUpperCase(); renderCustomSlots(); }
+    else { onBaseColorChange(hex); }
+    closeModal('colorPickerModal');
+  } else Toast.show('Invalid HEX','Enter a valid 6-digit hex color.','warning');
+}
+function renderModalPicker() {
+  const g = document.getElementById('modalPickerGrid');
+  g.innerHTML = CRS.colors.map(c=>`<div class="picker-color" style="background:${c.hex};" title="${c.name}" onclick="document.getElementById('modalHexInput').value='${c.hex}';document.getElementById('modalColorPick').value='${c.hex}';"></div>`).join('');
+}
+function updateBlendBar() {
+  const bar = document.getElementById('customBlendBar');
+  if(!customSlots.length) return;
+  const stops = customSlots.map((c,i)=>c+' '+(i/(customSlots.length-1||1)*100)+'%').join(',');
+  bar.style.background = customSlots.length>1 ? `linear-gradient(90deg,${stops})` : customSlots[0];
+}
+async function saveCustomPalette() {
+  const name = document.getElementById('customPaletteName').value.trim() || 'My Palette';
+  if(customSlots.length < 2){Toast.show('Too few colors','Add at least 2 colors.','warning');return;}
+  const palette = { id:genId(), name, colors: customSlots.map(hex=>({hex,name:CRS.colors.find(c=>c.hex===hex)?.name||hex})), comboType:'custom', isPublic:true, likes:0, createdAt:new Date().toISOString(), userName: CRS.currentUser?.name||'Anonymous' };
+  // Try API
+  if(IS_ONLINE && CRS.currentUser) {
+    const r = await API.post('/combinations', { name, colors: palette.colors, comboType:'custom', isPublic:true });
+    if(r.ok) { Toast.show('Saved! 🎨',`"${name}" saved to community.`,'success'); return; }
+  }
+  // Local fallback
+  CRS.combinations.push(palette); CRS.save();
+  Toast.show('Saved! 🎨',`"${name}" saved locally.`,'success');
+  renderSavedPalettes();
+}
+function renderSavedPalettes() {
+  const el = document.getElementById('mySavedPalettes');
+  const palettes = CRS.combinations;
+  if(!palettes.length){el.innerHTML='<p class="text-secondary text-sm">No saved palettes yet.</p>';return;}
+  el.innerHTML = palettes.slice(-5).reverse().map(p=>`
+    <div style="margin-bottom:0.75rem;">
+      <div style="font-weight:600;font-size:0.85rem;margin-bottom:0.4rem;">${p.name}</div>
+      <div style="display:flex;height:36px;border-radius:8px;overflow:hidden;">
+        ${(p.colors||[]).map(c=>`<div style="flex:1;background:${typeof c==='string'?c:c.hex};"></div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+function generateRandom() {
+  const schemes = Object.keys(SCHEME_INFO);
+  const scheme = schemes[Math.floor(Math.random()*schemes.length)];
+  const base = CRS.colors[Math.floor(Math.random()*CRS.colors.length)].hex;
+  const colors = SCHEME_INFO[scheme].fn(base);
+  customSlots = colors; renderCustomSlots();
+  document.getElementById('randomResult').innerHTML = `<div style="display:flex;height:48px;border-radius:var(--radius-md);overflow:hidden;margin-top:0.5rem;">${colors.map(c=>`<div style="flex:1;background:${c};"></div>`).join('')}</div><p class="text-sm text-muted mt-1">Scheme: <b>${scheme}</b> | Base: <b>${base}</b></p>`;
+  showTab('custom', document.querySelectorAll('#mainTabs .scheme-tab')[1]);
+}
+
+// ── All Combos ────────────────────────────────────────
+function renderAllCombos() {
+  const cat = document.getElementById('alCatFilter').value;
+  const mode = document.getElementById('alModeFilter').value;
+  let colors = cat==='All' ? CRS.colors : CRS.colors.filter(c=>c.category===cat);
+  const pairs = [];
+  colors.forEach((c,i)=>{
+    const derived = SCHEME_INFO[mode]?.fn(c.hex) || [c.hex];
+    pairs.push({base:c, colors:derived});
+  });
+  document.getElementById('comboPairCount').textContent = pairs.length;
+  const grid = document.getElementById('allCombosGrid');
+  grid.innerHTML = pairs.map(p=>`
+    <div class="combo-catalog-card">
+      <div class="combo-palette-bar">${p.colors.map(c=>`<div class="combo-p-swatch" style="background:${c};"></div>`).join('')}</div>
+      <div style="padding:1rem;">
+        <div style="font-weight:700;font-size:0.9rem;">${p.base.name}</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">${p.colors.length} colors · ${p.base.category}</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          ${p.colors.map(c=>`<span style="font-family:monospace;font-size:0.72rem;background:${c};color:${ColorMath.getTextColor(c)};padding:2px 7px;border-radius:4px;cursor:pointer;" onclick="copyToClipboard('${c}')">${c}</span>`).join('')}
+        </div>
+        <button class="btn btn-primary w-full mt-2" style="justify-content:center;font-size:0.82rem;" onclick="onBaseColorChange('${p.base.hex}');showTab('generator',document.querySelectorAll('#mainTabs .scheme-tab')[0])">🔍 Explore</button>
+      </div>
+    </div>`).join('');
+}
+
+// ── Community ─────────────────────────────────────────
+async function renderCommunity() {
+  let palettes = [];
+  if(IS_ONLINE) { const r = await API.get('/combinations'); if(r.ok) palettes = r.data; }
+  if(!palettes.length) palettes = CRS.combinations;
+  const grid = document.getElementById('communityGrid');
+  if(!palettes.length){grid.innerHTML='<p class="text-secondary">No community palettes yet. Be the first to save one!</p>';return;}
+  grid.innerHTML = palettes.map(p=>{
+    const colors = p.colors||[];
+    return `<div class="community-card">
+      <div class="community-palette">${colors.map(c=>`<div class="community-swatch" style="background:${typeof c==='string'?c:c.hex};"></div>`).join('')}</div>
+      <div class="community-info">
+        <div class="community-name">${p.name||'Untitled'}</div>
+        <div class="community-meta">by ${p.userName||'Anonymous'} · ${p.comboType||'custom'}</div>
+        <div class="community-actions">
+          <button class="btn btn-glass btn-sm" onclick="likePalette('${p.id}',this)">❤️ ${p.likes||0}</button>
+          <button class="btn btn-outline btn-sm" onclick="loadCommunityPalette(${JSON.stringify(colors).replace(/"/g,'&quot;')})">Load</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function likePalette(id, btn) {
+  if(IS_ONLINE) { const r = await API.post(`/combinations/${id}/like`); if(r.ok) { btn.textContent='❤️ '+r.data.likes; return; } }
+  btn.textContent='❤️ '+(parseInt(btn.textContent.replace(/\D/g,''))||0)+1;
+}
+function loadCommunityPalette(colors) {
+  customSlots = colors.map(c=>typeof c==='string'?c:c.hex);
+  showTab('custom', document.querySelectorAll('#mainTabs .scheme-tab')[1]);
+  renderCustomSlots();
+  Toast.show('Palette Loaded!','Switching to custom builder.','info');
+}
+
+// ── Blend Tool ────────────────────────────────────────
+function updateBlend() {
+  const a = document.getElementById('blendColorA').value;
+  const b = document.getElementById('blendColorB').value;
+  const r = parseInt(document.getElementById('blendRatio').value)/100;
+  document.getElementById('blendHexA').value = a;
+  document.getElementById('blendHexB').value = b;
+  const result = ColorMath.blend(a,b,r);
+  document.getElementById('blendResultBar').style.background=`linear-gradient(90deg,${a},${result},${b})`;
+  document.getElementById('blendResultSwatch').style.background=result;
+  document.getElementById('blendResultHex').textContent=result;
+  const {r:rr,g:gg,b:bb}=hexToRgb(result);
+  document.getElementById('blendResultRgb').textContent=`rgb(${rr},${gg},${bb})`;
+  document.getElementById('blendCopyBtn').onclick=()=>copyToClipboard(result);
+  // Gradient steps
+  const stepsEl=document.getElementById('gradientSteps');
+  const hexesEl=document.getElementById('gradientHexes');
+  const steps=8; const stepColors=[];
+  for(let i=0;i<=steps;i++) stepColors.push(ColorMath.blend(a,b,i/steps));
+  stepsEl.innerHTML=stepColors.map(c=>`<div style="flex:1;background:${c};"></div>`).join('');
+  hexesEl.innerHTML=stepColors.map(c=>`<span style="font-size:0.65rem;font-family:monospace;background:${c};color:${ColorMath.getTextColor(c)};padding:2px 4px;border-radius:3px;cursor:pointer;" onclick="copyToClipboard('${c}')">${c}</span>`).join('');
+}
+function populateMixSelects() {
+  ['mixColorA','mixColorB'].forEach(id=>{
+    const sel=document.getElementById(id);
+    sel.innerHTML='<option value="">Pick color...</option>'+CRS.colors.map(c=>`<option value="${c.hex}">${c.name}</option>`).join('');
+  });
+}
+function mixFromCatalog() {
+  const a=document.getElementById('mixColorA').value;
+  const b=document.getElementById('mixColorB').value;
+  if(!a||!b) return;
+  document.getElementById('blendColorA').value=a;
+  document.getElementById('blendColorB').value=b;
+  document.getElementById('blendHexA').value=a;
+  document.getElementById('blendHexB').value=b;
+  updateBlend();
+  const result=ColorMath.blend(a,b,0.5);
+  document.getElementById('mixResult').innerHTML=`<div style="height:50px;border-radius:var(--radius-md);background:linear-gradient(90deg,${a},${result},${b});margin-bottom:0.5rem;"></div><p class="text-sm text-secondary">Blend result: <b>${result}</b></p>`;
+}
+
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text).then(()=>Toast.show('Copied!',`${text} copied to clipboard`,'success'));
+}
+function hexToRgb(hex){ const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16); return{r,g,b}; }
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const result = await Auth.login(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+  if(result.ok){closeModal('loginModal');updateNavAuth();Toast.show('Welcome!',`Logged in as ${result.user.name}`,'success');}
+  else Toast.show('Login Failed',result.msg,'error');
+}
+async function savePalette() {
+  const info = SCHEME_INFO[currentScheme];
+  const colors = info.fn(baseColor).map(hex=>({hex,name:CRS.colors.find(c=>c.hex===hex)?.name||hex}));
+  const name = `${currentScheme.replace(/([A-Z])/g,' $1').trim()} - ${baseColor}`;
+  const palette = {id:genId(),name,colors,comboType:currentScheme,isPublic:true,likes:0,createdAt:new Date().toISOString(),userName:CRS.currentUser?.name||'Anonymous'};
+  if(IS_ONLINE && CRS.currentUser){ const r=await API.post('/combinations',{name,colors,comboType:currentScheme,isPublic:true}); if(r.ok){Toast.show('Saved!',`"${name}" saved.`,'success');return;} }
+  CRS.combinations.push(palette); CRS.save();
+  Toast.show('Saved!',`"${name}" saved locally.`,'success');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  renderQuickPicker();
+  updateScheme();
+  updateTintsShades();
+  updateBlend();
+  renderCustomSlots();
+  renderSavedPalettes();
+});
+</script>
+</body>
+</html>

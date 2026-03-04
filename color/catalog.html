@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Color Catalog – ColorHub</title>
+  <meta name="description" content="Browse 100+ premium paint colors with real-time availability, advanced filters, and instant reservation."/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <style>
+    .catalog-layout { display:grid; grid-template-columns:280px 1fr; gap:2rem; align-items:start; }
+    @media(max-width:900px){ .catalog-layout{ grid-template-columns:1fr; } .sidebar-filter{ position:static!important; } }
+
+    .sidebar-filter {
+      position: sticky; top: 90px;
+      background: var(--bg-card); border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg); padding: 1.5rem;
+    }
+    .filter-section { margin-bottom: 1.5rem; }
+    .filter-section-title { font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 0.75rem; }
+
+    .range-slider { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+    .color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.25rem; }
+
+    .color-card-detail {
+      background: var(--bg-card); border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg); overflow: hidden;
+      transition: var(--transition); cursor: pointer; position: relative;
+    }
+    .color-card-detail:hover { transform: translateY(-6px); box-shadow: 0 16px 48px rgba(0,0,0,0.4); border-color: var(--border-glow); }
+    .color-card-detail .swatch { height: 150px; position: relative; transition: var(--transition); }
+    .color-card-detail:hover .swatch { height: 170px; }
+    .color-card-detail .swatch-overlay { position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(0,0,0,0.5)); display:flex;align-items:flex-end;padding:0.75rem; opacity:0; transition:var(--transition); }
+    .color-card-detail:hover .swatch-overlay { opacity:1; }
+    .color-card-detail .info { padding: 1rem; }
+
+    .hex-badge { display:inline-flex;align-items:center;gap:6px;background:var(--bg-glass);border:1px solid var(--border-glass);border-radius:99px;padding:0.2rem 0.7rem;font-family:monospace;font-size:0.78rem; }
+    .hex-dot { width:10px;height:10px;border-radius:50%; }
+
+    .sort-bar { display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem; }
+    .result-count { font-size:0.9rem;color:var(--text-secondary); }
+    .result-count b { color:var(--text-primary); }
+
+    .no-results { text-align:center;padding:4rem 2rem; }
+    .no-results .icon { font-size:4rem;margin-bottom:1rem; }
+
+    /* Quick view modal content */
+    .quick-swatch { height:200px;border-radius:var(--radius-md);margin-bottom:1.5rem;box-shadow:0 8px 32px rgba(0,0,0,0.4);position:relative;overflow:hidden; }
+    .quick-swatch::after { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.2) 0%,transparent 50%); }
+    .info-row { display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--border-glass); }
+    .info-row:last-child { border-bottom:none; }
+    .info-label { font-size:0.82rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em; }
+    .info-value { font-weight:600;font-size:0.9rem; }
+  </style>
+</head>
+<body>
+<div class="bg-animated"><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Navbar -->
+<nav class="navbar" id="mainNav">
+  <a href="index.html" class="nav-brand"><div class="brand-dot"></div>ColorHub</a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="catalog.html" class="nav-link active">Catalog</a>
+    <a href="reservation.html" class="nav-link">Reserve</a>
+    <a href="dashboard.html" class="nav-link">Dashboard</a>
+    <a href="admin.html" class="nav-link" id="nav-admin">Admin</a>
+  </div>
+  <div class="nav-actions">
+    <button class="btn btn-outline btn-sm" id="navLoginBtn" onclick="openModal('loginModal')">Login</button>
+    <button class="btn btn-primary btn-sm" id="navRegisterBtn" onclick="openModal('loginModal')">My Account</button>
+    <div id="navUserMenu" class="hidden flex items-center gap-2">
+      <div class="nav-avatar" id="navAvatar">U</div>
+    </div>
+  </div>
+</nav>
+
+<!-- Page Header -->
+<div class="page-header">
+  <div class="container">
+    <div class="section-tag">Browse & Reserve</div>
+    <h1 class="gradient-text mt-2">Color Catalog</h1>
+    <p class="text-secondary mt-2">Explore our curated collection of 20+ premium paint colors</p>
+
+    <!-- Search Bar -->
+    <div class="search-bar" style="max-width:600px;margin:2rem auto 0;" id="mainSearchBar">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search by name, hex code, or category..." oninput="handleSearch()"/>
+      <button class="search-btn" onclick="handleSearch()">Search</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="section" style="padding-top:2rem;">
+  <div class="container-lg">
+    <div class="catalog-layout">
+
+      <!-- ---- Sidebar Filter ---- -->
+      <aside class="sidebar-filter" id="filterPanel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;">
+          <h2 style="font-weight:700;font-size:1.05rem;">🔧 Filters</h2>
+          <button class="btn btn-glass btn-sm" onclick="resetFilters()">Reset All</button>
+        </div>
+
+        <!-- Category -->
+        <div class="filter-section">
+          <div class="filter-section-title">Category</div>
+          <div class="filter-chips flex-col gap-1" id="catChips">
+            <button class="chip active" data-cat="All" onclick="setCategory(this)">All Colors</button>
+            <button class="chip" data-cat="Warm" onclick="setCategory(this)">🔥 Warm Tones</button>
+            <button class="chip" data-cat="Cool" onclick="setCategory(this)">❄️ Cool Tones</button>
+            <button class="chip" data-cat="Nature" onclick="setCategory(this)">🌿 Nature</button>
+            <button class="chip" data-cat="Luxury" onclick="setCategory(this)">💎 Luxury</button>
+            <button class="chip" data-cat="Neutral" onclick="setCategory(this)">⚪ Neutrals</button>
+          </div>
+        </div>
+
+        <!-- Price Range -->
+        <div class="filter-section">
+          <div class="filter-section-title">Price Range</div>
+          <input type="range" class="range-slider" id="priceRange" min="400" max="1400" value="1400" step="50" oninput="updatePriceDisplay()"/>
+          <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--text-muted);margin-top:0.5rem;">
+            <span>₹400</span>
+            <span style="color:var(--primary-light);font-weight:700;" id="priceDisplay">Up to ₹1,400</span>
+            <span>₹1,400</span>
+          </div>
+        </div>
+
+        <!-- Sort -->
+        <div class="filter-section">
+          <div class="filter-section-title">Sort By</div>
+          <select class="form-control form-select" id="sortSelect" onchange="applyFilters()">
+            <option value="popularity">Most Popular</option>
+            <option value="price-asc">Price: Low → High</option>
+            <option value="price-desc">Price: High → Low</option>
+            <option value="name">A → Z</option>
+          </select>
+        </div>
+
+        <!-- Availability -->
+        <div class="filter-section">
+          <div class="filter-section-title">Availability</div>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.9rem;">
+            <input type="checkbox" id="availableOnly" style="accent-color:var(--primary);width:16px;height:16px;" onchange="applyFilters()"/>
+            Available only
+          </label>
+        </div>
+
+        <!-- Color Palette Preview -->
+        <div class="filter-section">
+          <div class="filter-section-title">Quick Palette</div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;" id="paletteGrid"></div>
+        </div>
+
+        <!-- Stats -->
+        <div style="background:rgba(124,58,237,0.1);border-radius:var(--radius-md);padding:1rem;text-align:center;">
+          <div style="font-size:1.5rem;font-weight:800;" id="filteredCount">20</div>
+          <div class="text-muted text-sm">colors found</div>
+        </div>
+      </aside>
+
+      <!-- ---- Main Grid ---- -->
+      <div>
+        <div class="sort-bar fade-up">
+          <div class="result-count">Showing <b id="resultCountText">20</b> colors</div>
+          <div style="display:flex;gap:0.75rem;align-items:center;">
+            <button class="btn btn-glass btn-sm" id="gridViewBtn" onclick="setView('grid')" title="Grid view">⊞</button>
+            <button class="btn btn-glass btn-sm" id="listViewBtn" onclick="setView('list')" title="List view">≡</button>
+          </div>
+        </div>
+        <div class="color-grid" id="colorGrid"></div>
+        <div class="no-results hidden" id="noResults">
+          <div class="icon">🎨</div>
+          <h3 style="font-weight:700;margin-bottom:0.5rem;">No colors found</h3>
+          <p class="text-secondary">Try adjusting your filters or search query.</p>
+          <button class="btn btn-outline mt-3" onclick="resetFilters()">Clear Filters</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick View Modal -->
+<div class="modal-overlay" id="quickViewModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <div class="modal-title" id="qvTitle">Color Details</div>
+      <button class="modal-close" onclick="closeModal('quickViewModal')">✕</button>
+    </div>
+    <div id="qvContent"></div>
+  </div>
+</div>
+
+<!-- Login Modal (reused) -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">👋 Login Required</div>
+      <button class="modal-close" onclick="closeModal('loginModal')">✕</button>
+    </div>
+    <p class="text-secondary mb-3">Please login to make a reservation.</p>
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="loginEmail" placeholder="admin@colorhub.com" required/></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="loginPassword" placeholder="admin123" required/></div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Login</button>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+<script>
+let currentFilters = { search:'', category:'All', available:false, sortBy:'popularity', maxPrice:1400 };
+let viewMode = 'grid';
+
+function renderColorGrid(colors) {
+  const grid = document.getElementById('colorGrid');
+  const noResults = document.getElementById('noResults');
+  document.getElementById('resultCountText').textContent = colors.length;
+  document.getElementById('filteredCount').textContent = colors.length;
+
+  if (!colors.length) {
+    grid.innerHTML = '';
+    noResults.classList.remove('hidden');
+    return;
+  }
+  noResults.classList.add('hidden');
+
+  if (viewMode === 'list') {
+    grid.style.gridTemplateColumns = '1fr';
+    grid.innerHTML = colors.map(c => `
+      <div class="color-card-detail fade-in" style="display:flex;gap:0;" onclick="openQuickView(${c.id})">
+        <div class="swatch" style="width:120px;min-height:100px;flex-shrink:0;border-radius:var(--radius-lg) 0 0 var(--radius-lg);background:${c.hex};"></div>
+        <div class="info" style="flex:1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <div style="font-weight:700;font-size:1rem;">${c.name}</div>
+            <div class="hex-badge mt-1"><div class="hex-dot" style="background:${c.hex};"></div>${c.hex}</div>
+            <div class="text-muted text-sm mt-1">${c.category} · Stock: ${c.stock}</div>
+          </div>
+          <div class="text-right">
+            <div style="font-weight:800;font-size:1.2rem;color:var(--primary-light);">₹${c.price.toLocaleString('en-IN')}</div>
+            <div class="stars mt-1">${[1,2,3,4,5].map(i=>`<span class="star ${i<=Math.round(c.popularity/20)?'filled':''}">★</span>`).join('')}</div>
+            <button class="btn btn-primary btn-sm mt-2" onclick="event.stopPropagation();reserveColor(${c.id})">Reserve →</button>
+          </div>
+        </div>
+      </div>`).join('');
+  } else {
+    grid.style.gridTemplateColumns = '';
+    grid.innerHTML = colors.map(c => `
+      <div class="color-card-detail fade-in" onclick="openQuickView(${c.id})">
+        <div class="swatch" style="background:${c.hex};">
+          <div class="swatch-overlay">
+            <span class="hex-badge" style="font-size:0.72rem;">${c.hex}</span>
+          </div>
+          <span style="position:absolute;top:10px;right:10px;background:rgba(16,185,129,0.9);color:#fff;font-size:0.7rem;font-weight:700;padding:0.2rem 0.6rem;border-radius:99px;">✓ Available</span>
+        </div>
+        <div class="info">
+          <div style="font-weight:700;font-size:0.95rem;margin-bottom:0.25rem;">${c.name}</div>
+          <div class="text-muted text-sm">${c.category}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:0.75rem;">
+            <div class="stars">${[1,2,3,4,5].map(i=>`<span class="star ${i<=Math.round(c.popularity/20)?'filled':''}">★</span>`).join('')}</div>
+            <div style="font-weight:700;color:var(--primary-light);">₹${c.price.toLocaleString('en-IN')}</div>
+          </div>
+          <button class="btn btn-primary w-full mt-2" style="justify-content:center;font-size:0.84rem;" onclick="event.stopPropagation();reserveColor(${c.id})">🎨 Reserve Now</button>
+        </div>
+      </div>`).join('');
+  }
+  setTimeout(initAnimations, 50);
+}
+
+function applyFilters() {
+  currentFilters.sortBy = document.getElementById('sortSelect').value;
+  currentFilters.available = document.getElementById('availableOnly').checked;
+  currentFilters.maxPrice = +document.getElementById('priceRange').value;
+  let colors = filterColors(CRS.colors, currentFilters);
+  colors = colors.filter(c => c.price <= currentFilters.maxPrice);
+  renderColorGrid(colors);
+}
+
+function handleSearch() {
+  currentFilters.search = document.getElementById('searchInput').value;
+  applyFilters();
+}
+
+function setCategory(btn) {
+  document.querySelectorAll('#catChips .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilters.category = btn.dataset.cat;
+  applyFilters();
+}
+
+function resetFilters() {
+  currentFilters = { search:'', category:'All', available:false, sortBy:'popularity', maxPrice:1400 };
+  document.getElementById('searchInput').value = '';
+  document.getElementById('availableOnly').checked = false;
+  document.getElementById('sortSelect').value = 'popularity';
+  document.getElementById('priceRange').value = 1400;
+  document.getElementById('priceDisplay').textContent = 'Up to ₹1,400';
+  document.querySelectorAll('#catChips .chip').forEach((c,i) => c.classList.toggle('active', i===0));
+  applyFilters();
+}
+
+function updatePriceDisplay() {
+  const v = document.getElementById('priceRange').value;
+  document.getElementById('priceDisplay').textContent = `Up to ₹${(+v).toLocaleString('en-IN')}`;
+  applyFilters();
+}
+
+function setView(mode) {
+  viewMode = mode;
+  document.getElementById('gridViewBtn').classList.toggle('btn-primary', mode === 'grid');
+  document.getElementById('listViewBtn').classList.toggle('btn-primary', mode === 'list');
+  applyFilters();
+}
+
+function openQuickView(id) {
+  const c = CRS.getColorById(id);
+  if (!c) return;
+  const avg = CRS.getColorAvgRating(c.id);
+  const reservations = CRS.getColorReservations(c.id);
+  document.getElementById('qvTitle').textContent = c.name;
+  document.getElementById('qvContent').innerHTML = `
+    <div class="quick-swatch" style="background:${c.hex}; background: linear-gradient(135deg, ${c.hex}, ${adjustColor(c.hex, -30)});"></div>
+    <p class="text-secondary mb-3">${c.description}</p>
+    <div class="info-row"><span class="info-label">HEX Code</span><span class="info-value font-bold" style="font-family:monospace;">${c.hex}</span></div>
+    <div class="info-row"><span class="info-label">RGB</span><span class="info-value">rgb(${c.rgb})</span></div>
+    <div class="info-row"><span class="info-label">Category</span><span class="info-value"><span class="badge badge-primary">${c.category}</span></span></div>
+    <div class="info-row"><span class="info-label">Price/Unit</span><span class="info-value text-primary-color" style="font-size:1.1rem;font-weight:800;">₹${c.price.toLocaleString('en-IN')}</span></div>
+    <div class="info-row"><span class="info-label">Stock</span><span class="info-value">${c.stock} units</span></div>
+    <div class="info-row"><span class="info-label">Popularity</span><span class="info-value"><div class="progress" style="width:130px;"><div class="progress-bar" style="width:${c.popularity}%;"></div></div></span></div>
+    <div class="info-row"><span class="info-label">Rating</span><span class="info-value">${avg > 0 ? renderStars(avg) + ` ${avg.toFixed(1)}` : '<span class="text-muted">No reviews yet</span>'}</span></div>
+    <div class="info-row"><span class="info-label">Reservations</span><span class="info-value">${reservations.length} active</span></div>
+    <div style="display:flex;gap:0.75rem;margin-top:1.5rem;">
+      <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="closeModal('quickViewModal');reserveColor(${c.id})">🛒 Reserve This Color</button>
+      <button class="btn btn-outline btn-icon" onclick="copyToClipboard('${c.hex}')" title="Copy HEX">📋</button>
+    </div>`;
+  openModal('quickViewModal');
+}
+
+function adjustColor(hex, amount) {
+  const num = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+  const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + amount));
+  const b = Math.max(0, Math.min(255, (num & 0xff) + amount));
+  return `#${((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}`;
+}
+
+function copyToClipboard(text) {
+  navigator.clipboard.writeText(text).then(() => Toast.show('Copied!', `${text} copied to clipboard`, 'success'));
+}
+
+function reserveColor(id) {
+  if (!CRS.currentUser) { openModal('loginModal'); return; }
+  window.location.href = `reservation.html?color=${id}`;
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type="submit"]');
+  btn.textContent = '\u23f3...'; btn.disabled = true;
+  const result = await Auth.login(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+  btn.textContent = 'Login'; btn.disabled = false;
+  if (result.ok) { closeModal('loginModal'); updateNavAuth(); Toast.show('Welcome!', `Logged in as ${result.user.name}`, 'success'); }
+  else Toast.show('Login Failed', result.msg || 'Invalid credentials', 'error');
+}
+
+// Render palette grid
+function renderPaletteGrid() {
+  const g = document.getElementById('paletteGrid');
+  g.innerHTML = CRS.colors.slice(0,10).map(c => `<div style="width:100%;aspect-ratio:1;background:${c.hex};border-radius:6px;cursor:pointer;transition:transform .2s;" title="${c.name}" onclick="document.getElementById('searchInput').value='${c.name}';handleSearch();" onmouseover="this.style.transform='scale(1.12)'" onmouseout="this.style.transform='scale(1)'"></div>`).join('');
+}
+
+// Check URL params
+const urlParams = new URLSearchParams(window.location.search);
+const focusColor = urlParams.get('color');
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderPaletteGrid();
+  applyFilters();
+  setView('grid');
+
+  if (focusColor) {
+    setTimeout(() => openQuickView(+focusColor), 400);
+  }
+  setTimeout(initAnimations, 100);
+});
+</script>
+</body>
+</html>

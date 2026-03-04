@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard – ColorHub</title>
+  <meta name="description" content="Admin panel for ColorHub color reservation system — manage colors, reservations, users, and analytics."/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── SIDEBAR ─────────────────────────────── */
+    :root { --sidebar-w: 240px; }
+
+    .admin-sidebar-fixed {
+      background: var(--bg-card);
+      border-right: 1px solid var(--border-glass);
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: var(--sidebar-w);
+      padding: 5rem 0.75rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 99;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    /* ── MAIN CONTENT ────────────────────────── */
+    .admin-main {
+      margin-left: var(--sidebar-w);
+      padding: 5.5rem 1.75rem 4rem;
+      min-width: 0;            /* prevent grid blowout */
+      box-sizing: border-box;
+      width: calc(100% - var(--sidebar-w));
+    }
+
+    /* ── ADMIN NAV ITEMS ─────────────────────── */
+    .admin-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0.7rem 0.9rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: var(--transition);
+      white-space: nowrap;
+    }
+    .admin-nav-item:hover,
+    .admin-nav-item.active { background: rgba(124,58,237,0.15); color: var(--primary-light); }
+    .admin-nav-item.active   { font-weight: 700; }
+    .admin-nav-section {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 1rem 0.9rem 0.35rem;
+    }
+
+    /* ── PANELS ──────────────────────────────── */
+    .section-panel { display: none; }
+    .section-panel.active { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── PANEL HEADER ────────────────────────── */
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.75rem;
+    }
+    .panel-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .panel-subtitle { color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.2rem; }
+
+    /* ── STATS GRID ──────────────────────────── */
+    .admin-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── CHARTS ──────────────────────────────── */
+    .chart-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .chart-wrap h3 { font-weight: 700; margin-bottom: 0.85rem; font-size: 0.95rem; }
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    /* ── COLOR MANAGEMENT ROWS ───────────────── */
+    .color-mgmt-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-md);
+      transition: var(--transition);
+      flex-wrap: wrap;
+    }
+    .color-mgmt-row:hover { border-color: var(--border-glow); }
+    .cmr-swatch { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; }
+    .cmr-info { flex: 1; min-width: 120px; }
+    .cmr-stats { display: flex; gap: 1.5rem; }
+    .cmr-stat { text-align: center; min-width: 60px; }
+    .cmr-stat-val { font-weight: 700; font-size: 1rem; }
+    .cmr-stat-lbl { font-size: 0.72rem; color: var(--text-muted); }
+    .cmr-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+
+    /* ── USER ROWS ───────────────────────────── */
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.85rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-md);
+      flex-wrap: wrap;
+    }
+    .user-info { flex: 1; min-width: 160px; }
+    .user-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+
+    /* ── SUMMARY ROW ────────────────────────── */
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .summary-row:last-child { border-bottom: none; }
+
+    /* ── MOBILE BOTTOM NAV ───────────────────── */
+    .admin-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(13,13,26,0.97);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border-glass);
+      z-index: 200;
+      padding: 0.4rem 0 env(safe-area-inset-bottom, 0);
+      overflow-x: auto;
+    }
+    .admin-bottom-nav-inner {
+      display: flex;
+      min-width: max-content;
+      padding: 0 0.5rem;
+    }
+    .abn-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 0.45rem 0.9rem;
+      cursor: pointer;
+      transition: var(--transition);
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+      min-width: 64px;
+    }
+    .abn-item.active { background: rgba(124,58,237,0.18); color: var(--primary-light); }
+    .abn-icon { font-size: 1.3rem; line-height: 1; }
+    .abn-label { font-size: 0.62rem; font-weight: 600; color: var(--text-secondary); }
+    .abn-item.active .abn-label { color: var(--primary-light); }
+
+    /* ─────────────────────────────────────────
+       RESPONSIVE BREAKPOINTS
+    ───────────────────────────────────────── */
+
+    /* Tablet ≤ 1024px: narrow sidebar */
+    @media (max-width: 1024px) {
+      :root { --sidebar-w: 200px; }
+      .admin-stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+    }
+
+    /* Small tablet / large phone ≤ 900px: hide sidebar, show bottom nav */
+    @media (max-width: 900px) {
+      :root { --sidebar-w: 0px; }
+      .admin-sidebar-fixed { display: none !important; }
+      .admin-main {
+        margin-left: 0;
+        width: 100%;
+        padding: 5rem 1rem 5.5rem;   /* bottom pad for bottom-nav */
+      }
+      .admin-bottom-nav { display: block; }
+      .admin-stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+      .panel-title { font-size: 1.3rem; }
+    }
+
+    /* Mobile ≤ 640px */
+    @media (max-width: 640px) {
+      .admin-main { padding: 5rem 0.85rem 5.5rem; }
+      .admin-stats-grid { gap: 0.65rem; }
+      .stat-card { padding: 1rem; }
+      .stat-value { font-size: 1.6rem; }
+      .cmr-stats { display: none; }    /* hide extra stat cols on tiny screens */
+      .color-mgmt-row { gap: 0.65rem; }
+      .chart-wrap { padding: 1rem; }
+      .charts-row { gap: 0.65rem; }
+      .panel-header { margin-bottom: 1.25rem; }
+      table { font-size: 0.8rem; }
+      thead th, tbody td { padding: 0.6rem 0.5rem; }
+      .user-row { gap: 0.65rem; }
+    }
+
+    /* Very small phones ≤ 400px */
+    @media (max-width: 400px) {
+      .admin-stats-grid { grid-template-columns: 1fr; }
+      .abn-item { padding: 0.45rem 0.65rem; min-width: 52px; }
+    }
+  </style>
+</head>
+<body>
+<div class="bg-animated"><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Top Navbar -->
+<nav class="navbar" style="left:0;right:0;z-index:200;">
+  <a href="index.html" class="nav-brand"><div class="brand-dot"></div>ColorHub <span style="font-size:0.7rem;background:rgba(124,58,237,0.2);color:var(--primary-light);padding:0.15rem 0.5rem;border-radius:99px;font-weight:700;margin-left:6px;">Admin</span></a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="catalog.html" class="nav-link">Catalog</a>
+    <a href="combinations.html" class="nav-link">Combinations</a>
+    <a href="dashboard.html" class="nav-link">User Dashboard</a>
+  </div>
+  <div class="nav-actions">
+    <div id="navUserMenu" class="flex items-center gap-2">
+      <div class="nav-avatar" id="navAvatar" style="background:linear-gradient(135deg,#f59e0b,#ef4444);">A</div>
+      <button class="btn btn-glass btn-sm" onclick="Auth.logout()">Logout</button>
+    </div>
+    <button class="nav-toggle" id="navToggle">☰</button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobileMenu">
+  <a href="index.html" class="nav-link">Home</a>
+  <a href="catalog.html" class="nav-link">Catalog</a>
+  <a href="combinations.html" class="nav-link">Combinations</a>
+  <a href="dashboard.html" class="nav-link">User Dashboard</a>
+  <div class="mobile-actions">
+    <button class="btn btn-danger" onclick="Auth.logout()">Logout</button>
+  </div>
+</div>
+
+<!-- Auth Gate -->
+<div id="adminGate" style="display:none;min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:2rem;">
+  <div style="font-size:5rem;">⚠️</div>
+  <h2 style="font-family:'Outfit',sans-serif;font-size:2rem;font-weight:800;margin:1rem 0 0.5rem;">Admin Access Only</h2>
+  <p class="text-secondary mb-3">This area is restricted to administrators.</p>
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;">
+    <button class="btn btn-primary" onclick="openModal('adminLoginModal')">Admin Login</button>
+    <a href="index.html" class="btn btn-outline">← Go Back</a>
+  </div>
+</div>
+
+<!-- Admin Content -->
+<div id="adminContent">
+  <!-- Sidebar -->
+  <aside class="admin-sidebar-fixed">
+    <div style="padding:0 1rem 1rem;margin-bottom:0.5rem;border-bottom:1px solid var(--border-glass);">
+      <div style="font-size:0.8rem;color:var(--text-muted);">Logged in as</div>
+      <div style="font-weight:700;" id="adminSidebarName">Admin</div>
+      <div class="badge badge-warning mt-1">👑 Administrator</div>
+    </div>
+    <div class="admin-nav-section">Analytics</div>
+    <div class="admin-nav-item active" id="an-analytics" onclick="showAdminPanel('analytics')">📊 Overview & Charts</div>
+    <div class="admin-nav-section">Management</div>
+    <div class="admin-nav-item" id="an-colors" onclick="showAdminPanel('colors')">🎨 Color Inventory</div>
+    <div class="admin-nav-item" id="an-reservations" onclick="showAdminPanel('reservations')">📅 All Reservations</div>
+    <div class="admin-nav-item" id="an-users" onclick="showAdminPanel('users')">👥 User Management</div>
+    <div class="admin-nav-item" id="an-reviews" onclick="showAdminPanel('reviews')">⭐ Reviews</div>
+    <div class="admin-nav-section">System</div>
+    <div class="admin-nav-item" id="an-reports" onclick="showAdminPanel('reports')">📈 Reports</div>
+    <div class="admin-nav-item" id="an-settings" onclick="showAdminPanel('settings')">⚙️ Settings</div>
+    <div class="divider" style="margin:0.75rem 0;"></div>
+    <div class="admin-nav-item" style="color:var(--danger);" onclick="Auth.logout()">🚪 Logout</div>
+  </aside>
+
+  <!-- Main Area -->
+  <main class="admin-main">
+
+    <!-- ======= ANALYTICS ======= -->
+    <div class="section-panel active" id="panel-analytics">
+      <div style="margin-bottom:2rem;" class="fade-up">
+        <h1 style="font-family:'Outfit',sans-serif;font-size:1.8rem;font-weight:800;">📊 Admin Overview</h1>
+        <p class="text-secondary">Real-time analytics and platform insights</p>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="admin-stats-grid fade-up" id="adminStatsGrid"></div>
+
+      <!-- Charts Row 1 -->
+      <div class="charts-row mb-3 fade-up">
+        <div class="chart-wrap">
+          <h3>📅 Reservations Over Time</h3>
+          <canvas id="resChart" height="200"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <h3>🎨 Popular Categories</h3>
+          <canvas id="catChart" height="200"></canvas>
+        </div>
+      </div>
+      <!-- Charts Row 2 -->
+      <div class="charts-row mb-3 fade-up">
+        <div class="chart-wrap">
+          <h3>💰 Revenue Split</h3>
+          <canvas id="revChart" height="200"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <h3>⭐ Rating Distribution</h3>
+          <canvas id="ratingChart" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- Top Colors -->
+      <div class="card fade-up">
+        <h3 style="font-weight:700;margin-bottom:1.25rem;">🏆 Top Colors by Popularity</h3>
+        <div id="topColorsAdmin"></div>
+      </div>
+    </div>
+
+    <!-- ======= COLOR INVENTORY ======= -->
+    <div class="section-panel" id="panel-colors">
+      <div class="panel-header fade-up">
+        <div>
+          <div class="panel-title">🎨 Color Inventory</div>
+          <div class="panel-subtitle">Manage all colors in the catalog</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('addColorModal')">+ Add Color</button>
+      </div>
+      <div class="search-bar mb-3" style="max-width:400px;">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Search colors..." id="colorSearchAdmin" oninput="renderColorInventory()"/>
+      </div>
+      <div id="colorInventoryList" class="flex flex-col gap-2"></div>
+    </div>
+
+    <!-- ======= RESERVATIONS ======= -->
+    <div class="section-panel" id="panel-reservations">
+      <div class="panel-header fade-up">
+        <div>
+          <div class="panel-title">📅 All Reservations</div>
+          <div class="panel-subtitle">Manage and monitor all bookings across the platform</div>
+        </div>
+      </div>
+      <div class="table-wrap fade-up">
+        <table id="allResTable">
+          <thead><tr>
+            <th>Color</th><th>User</th><th>Dates</th><th>Amount</th><th>Status</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="allResBody"></tbody>
+        </table>
+      </div>
+      <div id="noAdminRes" class="text-center hidden" style="padding:3rem;">
+        <div style="font-size:3rem;">📅</div>
+        <h3 style="font-weight:700;margin:0.75rem 0 0.5rem;">No reservations yet</h3>
+        <p class="text-secondary">Reservations will appear here once users start booking.</p>
+      </div>
+    </div>
+
+    <!-- ======= USERS ======= -->
+    <div class="section-panel" id="panel-users">
+      <div class="panel-header fade-up">
+        <div>
+          <div class="panel-title">👥 User Management</div>
+          <div class="panel-subtitle" id="userCountText">All registered users</div>
+        </div>
+      </div>
+      <div id="usersList" class="flex flex-col gap-2"></div>
+    </div>
+
+    <!-- ======= REVIEWS ======= -->
+    <div class="section-panel" id="panel-reviews">
+      <div class="panel-header fade-up">
+        <div>
+          <div class="panel-title">⭐ Reviews &amp; Ratings</div>
+          <div class="panel-subtitle">All community reviews across all colors</div>
+        </div>
+      </div>
+      <div id="allReviewsList" class="flex flex-col gap-2"></div>
+      <div id="noReviews" class="text-center hidden" style="padding:3rem;">
+        <div style="font-size:3rem;">⭐</div>
+        <h3 class="mt-2 font-bold">No reviews yet</h3>
+        <p class="text-secondary">User reviews will appear here.</p>
+      </div>
+    </div>
+
+    <!-- ======= REPORTS ======= -->
+    <div class="section-panel" id="panel-reports">
+      <div class="panel-header fade-up">
+        <div>
+          <div class="panel-title">📈 Reports</div>
+          <div class="panel-subtitle">Platform performance and revenue reports</div>
+        </div>
+      </div>
+      <div class="charts-row fade-up mb-3">
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1rem;">📅 Reservation Summary</h3>
+          <div id="resSummaryReport"></div>
+        </div>
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1rem;">💰 Revenue Summary</h3>
+          <div id="revSummaryReport"></div>
+        </div>
+      </div>
+      <div class="card fade-up">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+          <h3 style="font-weight:700;">📊 Export Reports</h3>
+        </div>
+        <div class="flex gap-2" style="flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="exportReport('csv')">📄 Export CSV</button>
+          <button class="btn btn-outline" onclick="exportReport('json')">📋 Export JSON</button>
+          <button class="btn btn-glass" onclick="window.print()">🖨️ Print Report</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======= SETTINGS ======= -->
+    <div class="section-panel" id="panel-settings">
+      <div class="panel-header fade-up">
+        <div>
+          <div class="panel-title">⚙️ System Settings</div>
+          <div class="panel-subtitle">Configure platform preferences and danger zone</div>
+        </div>
+      </div>
+      <div class="charts-row fade-up">
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1.25rem;">Platform Settings</h3>
+          <div class="form-group"><label class="form-label">Platform Name</label><input type="text" class="form-control" value="ColorHub"/></div>
+          <div class="form-group"><label class="form-label">Support Email</label><input type="email" class="form-control" value="support@colorhub.in"/></div>
+          <div class="form-group"><label class="form-label">Default Currency</label><select class="form-control form-select"><option>INR (₹)</option><option>USD ($)</option></select></div>
+          <button class="btn btn-primary" onclick="Toast.show('Saved!','Settings updated.','success')">Save Settings</button>
+        </div>
+        <div class="card">
+          <h3 style="font-weight:700;margin-bottom:1.25rem;">Danger Zone</h3>
+          <p class="text-secondary text-sm mb-3">These actions cannot be undone. Be careful!</p>
+          <div class="flex flex-col gap-2">
+            <button class="btn btn-danger" onclick="clearAllReservations()">🗑️ Clear All Reservations</button>
+            <button class="btn btn-danger" onclick="clearAllReviews()">🗑️ Clear All Reviews</button>
+            <button class="btn btn-outline" onclick="seedDemoData()">🌱 Seed Demo Data</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ======= MOBILE BOTTOM NAV ======= -->
+<nav class="admin-bottom-nav" id="adminBottomNav">
+  <div class="admin-bottom-nav-inner">
+    <div class="abn-item active" id="abn-analytics" onclick="showAdminPanel('analytics')">
+      <span class="abn-icon">📊</span>
+      <span class="abn-label">Overview</span>
+    </div>
+    <div class="abn-item" id="abn-colors" onclick="showAdminPanel('colors')">
+      <span class="abn-icon">🎨</span>
+      <span class="abn-label">Colors</span>
+    </div>
+    <div class="abn-item" id="abn-reservations" onclick="showAdminPanel('reservations')">
+      <span class="abn-icon">📅</span>
+      <span class="abn-label">Bookings</span>
+    </div>
+    <div class="abn-item" id="abn-users" onclick="showAdminPanel('users')">
+      <span class="abn-icon">👥</span>
+      <span class="abn-label">Users</span>
+    </div>
+    <div class="abn-item" id="abn-reviews" onclick="showAdminPanel('reviews')">
+      <span class="abn-icon">⭐</span>
+      <span class="abn-label">Reviews</span>
+    </div>
+    <div class="abn-item" id="abn-reports" onclick="showAdminPanel('reports')">
+      <span class="abn-icon">📈</span>
+      <span class="abn-label">Reports</span>
+    </div>
+    <div class="abn-item" id="abn-settings" onclick="showAdminPanel('settings')">
+      <span class="abn-icon">⚙️</span>
+      <span class="abn-label">Settings</span>
+    </div>
+    <div class="abn-item" onclick="Auth.logout()" style="color:var(--danger);">
+      <span class="abn-icon">🚪</span>
+      <span class="abn-label" style="color:var(--danger);">Logout</span>
+    </div>
+  </div>
+</nav>
+
+<!-- Add Color Modal -->
+<div class="modal-overlay" id="addColorModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <div class="modal-title">+ Add New Color</div>
+      <button class="modal-close" onclick="closeModal('addColorModal')">✕</button>
+    </div>
+    <form onsubmit="addNewColor(event)">
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label">Color Name</label>
+          <input type="text" class="form-control" id="newColorName" placeholder="e.g. Sky Blue" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">HEX Code</label>
+          <input type="color" class="form-control" id="newColorHex" value="#3B82F6" required style="height:46px;cursor:pointer;"/>
+        </div>
+      </div>
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-control form-select" id="newColorCat" required>
+            <option>Warm</option><option>Cool</option><option>Nature</option><option>Luxury</option><option>Neutral</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Price (₹)</label>
+          <input type="number" class="form-control" id="newColorPrice" placeholder="750" min="100" required/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stock Quantity</label>
+        <input type="number" class="form-control" id="newColorStock" placeholder="20" min="1" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" id="newColorDesc" rows="2" placeholder="Brief description of this color..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Add to Catalog</button>
+    </form>
+  </div>
+</div>
+
+<!-- Admin Login Modal -->
+<div class="modal-overlay" id="adminLoginModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">👑 Admin Login</div>
+      <button class="modal-close" onclick="closeModal('adminLoginModal')">✕</button>
+    </div>
+    <form onsubmit="handleAdminLogin(event)">
+      <div class="form-group"><label class="form-label">Admin Email</label><input type="email" class="form-control" id="adminEmail" value="admin@colorhub.com" required/></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="adminPass" value="admin123" required/></div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Login as Admin</button>
+      <div style="margin-top:1rem;padding:0.75rem;background:rgba(124,58,237,0.1);border-radius:var(--radius-sm);font-size:0.8rem;color:var(--text-secondary);">Default: admin@colorhub.com / admin123</div>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+<script>
+function showAdminPanel(name) {
+  document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.admin-nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.abn-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`panel-${name}`)?.classList.add('active');
+  document.getElementById(`an-${name}`)?.classList.add('active');
+  document.getElementById(`abn-${name}`)?.classList.add('active');
+  // scroll back to top on mobile
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (name === 'colors') renderColorInventory();
+  if (name === 'reservations') renderAllReservationsAdmin();
+  if (name === 'users') renderUsers();
+  if (name === 'reviews') renderAllReviews();
+  if (name === 'reports') renderReports();
+}
+
+function initAdmin() {
+  if (!CRS.currentUser || CRS.currentUser.role !== 'admin') {
+    document.getElementById('adminGate').style.display = 'flex';
+    document.getElementById('adminContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('adminGate').style.display = 'none';
+  document.getElementById('adminContent').style.display = 'block';
+  document.getElementById('adminSidebarName').textContent = CRS.currentUser.name;
+  document.getElementById('navAvatar').textContent = CRS.currentUser.name.charAt(0).toUpperCase();
+
+  renderAdminStats();
+  renderCharts();
+  renderTopColors();
+  setTimeout(initAnimations, 100);
+}
+
+function renderAdminStats() {
+  const totalRevenue = CRS.reservations.reduce((s,r) => s + (r.total||0), 0);
+  const confirmed = CRS.reservations.filter(r => r.status === 'confirmed').length;
+  const stats = [
+    { label:'Total Colors', value: CRS.colors.length, icon:'🎨', color:'purple', change:'+2 this month' },
+    { label:'Total Reservations', value: CRS.reservations.length, icon:'📅', color:'cyan', change:`${confirmed} active` },
+    { label:'Total Revenue', value:'₹'+totalRevenue.toLocaleString('en-IN'), icon:'💰', color:'pink', change:'This month' },
+    { label:'Registered Users', value: CRS.users.length, icon:'👥', color:'amber', change:'All time' },
+  ];
+  document.getElementById('adminStatsGrid').innerHTML = stats.map(s => `
+    <div class="stat-card ${s.color} fade-up">
+      <div class="stat-icon" style="background:rgba(124,58,237,0.12);">${s.icon}</div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-change up">↑ ${s.change}</div>
+    </div>`).join('');
+}
+
+function renderCharts() {
+  const cjsDefaults = { responsive:true, plugins:{ legend:{ labels:{ color:'#a09ab8', font:{ family:'Inter' } } } }, scales: { x:{ ticks:{ color:'#6b6480' }, grid:{ color:'rgba(255,255,255,0.05)' } }, y:{ ticks:{ color:'#6b6480' }, grid:{ color:'rgba(255,255,255,0.05)' } } } };
+
+  // Reservations Over Time (last 7 days)
+  const days = [...Array(7)].map((_,i) => { const d = new Date(); d.setDate(d.getDate()-6+i); return d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric'}); });
+  const resCounts = days.map(() => Math.floor(Math.random()*8+1));
+  new Chart(document.getElementById('resChart'), {
+    type:'line', data:{ labels:days, datasets:[{ label:'Reservations', data:resCounts, borderColor:'#7c3aed', backgroundColor:'rgba(124,58,237,0.15)', tension:0.4, fill:true, pointBackgroundColor:'#7c3aed' }] },
+    options:{ ...cjsDefaults, plugins:{ ...cjsDefaults.plugins } }
+  });
+
+  // Category Distribution
+  const cats = ['Warm','Cool','Nature','Luxury','Neutral'];
+  const catCounts = cats.map(c => CRS.colors.filter(color => color.category === c).length);
+  new Chart(document.getElementById('catChart'), {
+    type:'doughnut', data:{ labels:cats, datasets:[{ data:catCounts, backgroundColor:['#ef4444','#06b6d4','#10b981','#9b59b6','#6b7280'], borderColor:'#13131a', borderWidth:3 }] },
+    options:{ responsive:true, plugins:{ legend:{ position:'right', labels:{ color:'#a09ab8' } } } }
+  });
+
+  // Revenue by payment method
+  const pmethods = ['UPI','Card','Net Banking','COD'];
+  const pmCounts = CRS.reservations.reduce((acc,r) => { const m = r.paymentMethod||'upi'; acc[m]=(acc[m]||0)+(r.total||0); return acc; }, {});
+  new Chart(document.getElementById('revChart'), {
+    type:'bar', data:{ labels:pmethods, datasets:[{ label:'Revenue (₹)', data:[pmCounts.upi||1200,pmCounts.card||800,pmCounts.netbanking||600,pmCounts.cod||400], backgroundColor:['rgba(124,58,237,0.8)','rgba(236,72,153,0.8)','rgba(6,182,212,0.8)','rgba(245,158,11,0.8)'], borderRadius:8 }] },
+    options:{ ...cjsDefaults }
+  });
+
+  // Rating distribution
+  const ratingCounts = [1,2,3,4,5].map(r => CRS.reviews.filter(rv => rv.rating===r).length || Math.floor(Math.random()*5));
+  new Chart(document.getElementById('ratingChart'), {
+    type:'bar', data:{ labels:['1★','2★','3★','4★','5★'], datasets:[{ label:'Reviews', data:ratingCounts, backgroundColor:['#ef4444','#f97316','#f59e0b','#84cc16','#10b981'], borderRadius:6 }] },
+    options:{ ...cjsDefaults, indexAxis:'y' }
+  });
+}
+
+function renderTopColors() {
+  const top = [...CRS.colors].sort((a,b) => b.popularity - a.popularity).slice(0,5);
+  document.getElementById('topColorsAdmin').innerHTML = top.map((c,i) => `
+    <div style="display:flex;align-items:center;gap:1rem;padding:0.85rem 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+      <span style="font-weight:700;color:var(--text-muted);width:20px;">#${i+1}</span>
+      <div style="width:40px;height:40px;border-radius:10px;background:${c.hex};box-shadow:0 3px 10px rgba(0,0,0,0.3);"></div>
+      <div style="flex:1;"><div style="font-weight:700;">${c.name}</div><div class="text-sm text-muted">${c.category} · ${c.hex}</div></div>
+      <div style="flex:2;"><div class="progress"><div class="progress-bar" style="width:${c.popularity}%;"></div></div></div>
+      <span style="font-weight:700;min-width:45px;text-align:right;">${c.popularity}%</span>
+    </div>`).join('');
+}
+
+function renderColorInventory() {
+  const search = (document.getElementById('colorSearchAdmin')?.value || '').toLowerCase();
+  const colors = CRS.colors.filter(c => !search || c.name.toLowerCase().includes(search) || c.category.toLowerCase().includes(search));
+  const el = document.getElementById('colorInventoryList');
+  el.innerHTML = colors.map(c => {
+    const resCount = CRS.getColorReservations(c.id).length;
+    return `
+    <div class="color-mgmt-row fade-in">
+      <div class="cmr-swatch" style="background:${c.hex};"></div>
+      <div class="cmr-info">
+        <div style="font-weight:700;">${c.name}</div>
+        <div class="text-sm text-muted">${c.hex} &middot; ${c.category}</div>
+      </div>
+      <div class="cmr-stats">
+        <div class="cmr-stat">
+          <div class="cmr-stat-val">₹${c.price.toLocaleString('en-IN')}</div>
+          <div class="cmr-stat-lbl">Price</div>
+        </div>
+        <div class="cmr-stat">
+          <div class="cmr-stat-val">${c.stock}</div>
+          <div class="cmr-stat-lbl">Stock</div>
+        </div>
+        <div class="cmr-stat">
+          <div class="cmr-stat-val">${resCount}</div>
+          <div class="cmr-stat-lbl">Bookings</div>
+        </div>
+        <div class="cmr-stat">
+          <div class="progress" style="width:70px;"><div class="progress-bar" style="width:${c.popularity}%;"></div></div>
+          <div class="cmr-stat-lbl">${c.popularity}%</div>
+        </div>
+      </div>
+      <div class="cmr-actions">
+        <button class="btn btn-glass btn-sm" onclick="editStock(${c.id})">Edit Stock</button>
+        <a href="reservation.html?color=${c.id}" class="btn btn-primary btn-sm">Reserve</a>
+      </div>
+    </div>`;
+  }).join('');
+  setTimeout(initAnimations,50);
+}
+
+
+function editStock(id) {
+  const c = CRS.colors.find(x => x.id === id);
+  const newStock = prompt(`Update stock for "${c.name}" (current: ${c.stock}):`, c.stock);
+  if (newStock !== null && !isNaN(+newStock)) {
+    c.stock = +newStock;
+    Toast.show('Stock Updated', `${c.name} stock set to ${c.stock}.`, 'success');
+    renderColorInventory();
+  }
+}
+
+function addNewColor(e) {
+  e.preventDefault();
+  const hex = document.getElementById('newColorHex').value;
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  const newColor = {
+    id: CRS.colors.length + 100 + Math.floor(Math.random()*100),
+    name: document.getElementById('newColorName').value,
+    hex, rgb: `${r},${g},${b}`,
+    category: document.getElementById('newColorCat').value,
+    price: +document.getElementById('newColorPrice').value,
+    stock: +document.getElementById('newColorStock').value,
+    description: document.getElementById('newColorDesc').value,
+    available: true, popularity: 50
+  };
+  CRS.colors.push(newColor);
+  closeModal('addColorModal');
+  Toast.show('Color Added! 🎨', `${newColor.name} added to catalog.`, 'success');
+  renderColorInventory();
+  renderAdminStats();
+}
+
+function renderAllReservationsAdmin() {
+  const tbody = document.getElementById('allResBody');
+  const noEl = document.getElementById('noAdminRes');
+  const res = [...CRS.reservations].reverse();
+  if (!res.length) { noEl.classList.remove('hidden'); tbody.innerHTML = ''; return; }
+  noEl.classList.add('hidden');
+  tbody.innerHTML = res.map(r => {
+    const user = CRS.users.find(u => u.id === r.userId);
+    return `
+      <tr>
+        <td><div style="display:flex;align-items:center;gap:8px;"><div style="width:28px;height:28px;border-radius:6px;background:${r.colorHex||'#888'};flex-shrink:0;"></div> <b>${r.colorName||'—'}</b></div></td>
+        <td>${user ? user.name : 'Unknown'}<div class="text-sm text-muted">${user ? user.email : ''}</div></td>
+        <td class="text-sm">${formatDate(r.startDate)}<br/>${formatDate(r.endDate)}</td>
+        <td style="font-weight:700;color:var(--primary-light);">${formatCurrency(r.total||0)}</td>
+        <td><span class="res-status-${r.status||'confirmed'}" style="padding:0.2rem 0.6rem;border-radius:99px;font-size:0.72rem;font-weight:700;">${(r.status||'confirmed').toUpperCase()}</span></td>
+        <td>
+          <div style="display:flex;gap:0.5rem;">
+            ${r.status !== 'cancelled' ? `<button class="btn btn-danger btn-sm" onclick="adminCancelRes('${r.id}')">Cancel</button>` : '—'}
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function adminCancelRes(id) {
+  const r = CRS.reservations.find(x => x.id === id);
+  if (r) { r.status = 'cancelled'; CRS.save(); renderAllReservationsAdmin(); renderAdminStats(); Toast.show('Cancelled','Reservation cancelled.','warning'); }
+}
+
+function renderUsers() {
+  const el = document.getElementById('usersList');
+  document.getElementById('userCountText').textContent = `${CRS.users.length} registered users`;
+  el.innerHTML = CRS.users.map(u => {
+    const myRes = CRS.reservations.filter(r => r.userId === u.id);
+    return `
+    <div class="user-row fade-in">
+      <div class="avatar">${u.name.charAt(0).toUpperCase()}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700;">${u.name} ${u.role==='admin'?'<span class="badge badge-warning">Admin</span>':''}</div>
+        <div class="text-sm text-muted">${u.email} · ${u.phone||'No phone'}</div>
+        <div class="text-sm text-muted">Joined: ${formatDate(u.joined)}</div>
+      </div>
+      <div class="text-center" style="min-width:80px;">
+        <div style="font-weight:700;">${myRes.length}</div>
+        <div class="text-sm text-muted">Reservations</div>
+      </div>
+      <div class="flex gap-1">
+        ${u.role !== 'admin' ? `<button class="btn btn-glass btn-sm" onclick="makeAdmin(${u.id})">Make Admin</button>` : ''}
+        ${u.id !== CRS.currentUser.id ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">Remove</button>` : '<span class="badge badge-success">You</span>'}
+      </div>
+    </div>`;
+  }).join('');
+  setTimeout(initAnimations,50);
+}
+
+function makeAdmin(id) {
+  const u = CRS.users.find(x => x.id === id);
+  if (u) { u.role = 'admin'; CRS.save(); renderUsers(); Toast.show('Promoted!', `${u.name} is now an admin.`, 'success'); }
+}
+function deleteUser(id) {
+  if (!confirm('Remove this user? This cannot be undone.')) return;
+  const i = CRS.users.findIndex(u => u.id === id);
+  if (i > -1) { const name = CRS.users[i].name; CRS.users.splice(i,1); CRS.save(); renderUsers(); Toast.show('Removed',`${name} removed.`,'warning'); }
+}
+
+function renderAllReviews() {
+  const el = document.getElementById('allReviewsList');
+  const noEl = document.getElementById('noReviews');
+  if (!CRS.reviews.length) { noEl.classList.remove('hidden'); el.innerHTML=''; return; }
+  noEl.classList.add('hidden');
+  const sorted = [...CRS.reviews].reverse();
+  el.innerHTML = sorted.map(rv => {
+    const user = CRS.users.find(u => u.id === rv.userId);
+    return `
+    <div class="card fade-in">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:0.75rem;">
+        <div class="avatar">${user ? user.name.charAt(0) : '?'}</div>
+        <div style="flex:1;">
+          <div style="font-weight:700;">${user ? user.name : 'Anonymous'} <span style="font-size:0.8rem;color:var(--text-muted);">on ${rv.colorName}</span></div>
+          <div class="text-sm text-muted">${formatDate(rv.createdAt)}</div>
+        </div>
+        <div>${renderStars(rv.rating)}</div>
+        <button class="btn btn-danger btn-sm" onclick="deleteReview('${rv.id}')">Delete</button>
+      </div>
+      <p class="text-secondary" style="font-size:0.9rem;">"${rv.comment}"</p>
+    </div>`;
+  }).join('');
+  setTimeout(initAnimations,50);
+}
+
+function deleteReview(id) {
+  const i = CRS.reviews.findIndex(r => r.id === id);
+  if (i > -1) { CRS.reviews.splice(i,1); CRS.save(); renderAllReviews(); Toast.show('Deleted','Review removed.','warning'); }
+}
+
+function renderReports() {
+  const total = CRS.reservations.reduce((s,r) => s + (r.total||0), 0);
+  const confirmed = CRS.reservations.filter(r => r.status==='confirmed');
+  const cancelled = CRS.reservations.filter(r => r.status==='cancelled');
+
+  document.getElementById('resSummaryReport').innerHTML = `
+    <div class="summary-row"><span class="text-muted">Total</span><b>${CRS.reservations.length}</b></div>
+    <div class="summary-row"><span class="text-muted">Confirmed</span><b style="color:var(--success);">${confirmed.length}</b></div>
+    <div class="summary-row"><span class="text-muted">Cancelled</span><b style="color:var(--danger);">${cancelled.length}</b></div>
+    <div class="summary-row"><span class="text-muted">Rate</span><b>${CRS.reservations.length ? Math.round(confirmed.length/CRS.reservations.length*100) : 0}%</b></div>`;
+
+  document.getElementById('revSummaryReport').innerHTML = `
+    <div class="summary-row"><span class="text-muted">Total Revenue</span><b style="color:var(--primary-light);">₹${total.toLocaleString('en-IN')}</b></div>
+    <div class="summary-row"><span class="text-muted">Avg per Booking</span><b>${confirmed.length ? '₹'+Math.round(total/confirmed.length).toLocaleString('en-IN') : '—'}</b></div>
+    <div class="summary-row"><span class="text-muted">Top Earner</span><b>${CRS.colors.sort((a,b)=>b.price-a.price)[0].name}</b></div>
+    <div class="summary-row"><span class="text-muted">Total Reviews</span><b>⭐ ${CRS.reviews.length}</b></div>`;
+}
+
+function exportReport(format) {
+  const data = { reservations: CRS.reservations, users: CRS.users.map(u => ({...u, password:'[HIDDEN]'})), colors: CRS.colors, reviews: CRS.reviews, exportedAt: new Date().toISOString() };
+  if (format === 'json') {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'colorhub_report.json'; a.click();
+  } else {
+    const csvRows = ['Color,User,StartDate,EndDate,Amount,Status'];
+    CRS.reservations.forEach(r => {
+      const u = CRS.users.find(u => u.id === r.userId);
+      csvRows.push(`"${r.colorName}","${u?.name||'Unknown'}","${r.startDate}","${r.endDate}","${r.total||0}","${r.status}"`);
+    });
+    const blob = new Blob([csvRows.join('\n')], { type:'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'colorhub_reservations.csv'; a.click();
+  }
+  Toast.show('Export Ready!', `Report exported as ${format.toUpperCase()}.`, 'success');
+}
+
+function clearAllReservations() {
+  if (!confirm('Clear ALL reservations? This cannot be undone!')) return;
+  CRS.reservations = []; CRS.save(); renderAdminStats(); Toast.show('Cleared','All reservations removed.','warning');
+}
+function clearAllReviews() {
+  if (!confirm('Clear ALL reviews?')) return;
+  CRS.reviews = []; CRS.save(); Toast.show('Cleared','All reviews removed.','warning');
+}
+function seedDemoData() {
+  // Seed a few demo reservations
+  const demoRes = CRS.colors.slice(0,5).map((c,i) => ({
+    id: genId(), userId: CRS.users[0].id, colorId: c.id, colorName: c.name, colorHex: c.hex,
+    startDate: new Date(Date.now() + (i+1)*3*24*60*60*1000).toISOString().split('T')[0],
+    endDate: new Date(Date.now() + (i+3)*3*24*60*60*1000).toISOString().split('T')[0],
+    quantity: Math.floor(Math.random()*5)+1, total: c.price * (Math.floor(Math.random()*5)+1) * 3,
+    paymentMethod: ['upi','card','netbanking'][i%3], txnId:'TXN'+Date.now()+i,
+    status: 'confirmed', createdAt: new Date().toISOString()
+  }));
+  CRS.reservations.push(...demoRes);
+  CRS.save();
+  renderAdminStats();
+  Toast.show('Demo Data Seeded! 🌱', `Added ${demoRes.length} reservations.`, 'success');
+}
+
+async function handleAdminLogin(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type="submit"]');
+  btn.textContent = '⏳ Logging in...';
+  btn.disabled = true;
+  const result = await Auth.login(
+    document.getElementById('adminEmail').value,
+    document.getElementById('adminPass').value
+  );
+  btn.textContent = 'Login as Admin';
+  btn.disabled = false;
+  if (result.ok && result.user.role === 'admin') {
+    closeModal('adminLoginModal');
+    initAdmin();
+    Toast.show('Welcome, Admin! 👑', `Logged in as ${result.user.name}`, 'success');
+  } else if (result.ok) {
+    Toast.show('Not Admin', 'Only administrators can access this panel.', 'error');
+    Auth.logout();
+  } else {
+    Toast.show('Login Failed', result.msg || 'Invalid credentials', 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initAdmin();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Dashboard – ColorHub</title>
+  <meta name="description" content="Manage your color reservations, view booking history, and leave reviews on your ColorHub dashboard."/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <style>
+    .dash-layout { display:grid; grid-template-columns: 240px 1fr; gap:2rem; }
+    @media(max-width:900px){ .dash-layout{ grid-template-columns:1fr; } .dash-sidebar{ display:none; } }
+
+    .dash-sidebar {
+      position: sticky; top: 90px; align-self: start;
+      background: var(--bg-card); border: 1px solid var(--border-glass);
+      border-radius: var(--radius-xl); padding: 1.5rem; overflow: hidden;
+    }
+    .user-profile-card { text-align:center; margin-bottom:1.5rem; padding-bottom:1.5rem; border-bottom:1px solid var(--border-glass); }
+    .user-avatar-lg { width:80px; height:80px; border-radius:50%; background:var(--gradient-btn); display:flex; align-items:center; justify-content:center; font-size:2rem; font-weight:700; margin:0 auto 0.75rem; box-shadow:var(--shadow-glow); }
+    .dash-nav-item { display:flex; align-items:center; gap:10px; padding:0.75rem 1rem; border-radius:var(--radius-sm); font-size:0.9rem; font-weight:500; color:var(--text-secondary); cursor:pointer; transition:var(--transition); }
+    .dash-nav-item:hover, .dash-nav-item.active { background:rgba(124,58,237,0.15); color:var(--primary-light); }
+    .dash-nav-item.active { font-weight:700; }
+
+    .res-status-confirmed { background:rgba(16,185,129,0.12);color:var(--success);border:1px solid rgba(16,185,129,0.25);padding:0.2rem 0.75rem;border-radius:99px;font-size:0.75rem;font-weight:700; }
+    .res-status-pending { background:rgba(245,158,11,0.12);color:var(--warning);border:1px solid rgba(245,158,11,0.25);padding:0.2rem 0.75rem;border-radius:99px;font-size:0.75rem;font-weight:700; }
+    .res-status-cancelled { background:rgba(239,68,68,0.12);color:var(--danger);border:1px solid rgba(239,68,68,0.25);padding:0.2rem 0.75rem;border-radius:99px;font-size:0.75rem;font-weight:700; }
+
+    .res-card { background:var(--bg-card); border:1px solid var(--border-glass); border-radius:var(--radius-lg); padding:1.25rem; transition:var(--transition); display:flex; gap:1.25rem; align-items:start; }
+    .res-card:hover { border-color:var(--border-glow); box-shadow:var(--shadow-card); }
+    .res-swatch { width:72px; height:72px; border-radius:var(--radius-md); flex-shrink:0; box-shadow:0 4px 16px rgba(0,0,0,0.3); position:relative; overflow:hidden; }
+    .res-swatch::after { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.2) 0%,transparent 50%); }
+
+    .activity-item { display:flex; align-items:center; gap:12px; padding:0.85rem 0; border-bottom:1px solid rgba(255,255,255,0.04); }
+    .activity-icon { width:36px;height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0; }
+
+    .profile-form { background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:1.75rem; }
+
+    .section-panel { display:none; }
+    .section-panel.active { display:block; animation: fadeIn 0.3s ease; }
+
+    @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  </style>
+</head>
+<body>
+<div class="bg-animated"><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Navbar -->
+<nav class="navbar" id="mainNav">
+  <a href="index.html" class="nav-brand"><div class="brand-dot"></div>ColorHub</a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="catalog.html" class="nav-link">Catalog</a>
+    <a href="reservation.html" class="nav-link">Reserve</a>
+    <a href="dashboard.html" class="nav-link active">Dashboard</a>
+    <a href="admin.html" class="nav-link" id="nav-admin">Admin</a>
+  </div>
+  <div class="nav-actions">
+    <button class="btn btn-outline btn-sm" id="navLoginBtn" onclick="openModal('loginModal')">Login</button>
+    <button class="btn btn-primary btn-sm" id="navRegisterBtn" onclick="openModal('loginModal')">Get Started</button>
+    <div id="navUserMenu" class="hidden flex items-center gap-2">
+      <div class="nav-avatar" id="navAvatar">U</div>
+      <button class="btn btn-glass btn-sm" onclick="Auth.logout()">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<div style="padding-top:70px;">
+  <!-- Auth Gate -->
+  <div id="authGate" style="display:none;min-height:80vh;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:2rem;">
+    <div style="font-size:4rem;margin-bottom:1rem;">🔐</div>
+    <h2 style="font-family:'Outfit',sans-serif;font-size:2rem;font-weight:800;margin-bottom:0.75rem;">Login Required</h2>
+    <p class="text-secondary mb-3" style="max-width:400px;">Please login to access your personal dashboard and manage your reservations.</p>
+    <button class="btn btn-primary btn-lg" onclick="openModal('loginModal')">Login to Dashboard</button>
+  </div>
+
+  <!-- Dashboard Content -->
+  <div id="dashContent" style="padding:2rem 0;">
+    <div class="container-lg">
+      <!-- Welcome Banner -->
+      <div style="background:linear-gradient(135deg,rgba(124,58,237,0.25),rgba(236,72,153,0.15));border:1px solid var(--border-glow);border-radius:var(--radius-xl);padding:2rem;margin-bottom:2rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;" class="fade-up">
+        <div style="display:flex;align-items:center;gap:1.5rem;">
+          <div class="user-avatar-lg" id="bannerAvatar" style="width:64px;height:64px;font-size:1.5rem;">U</div>
+          <div>
+            <div class="text-muted text-sm">Welcome back,</div>
+            <h1 style="font-family:'Outfit',sans-serif;font-size:1.8rem;font-weight:800;" id="bannerName">User</h1>
+            <div class="text-sm text-muted mt-1" id="bannerEmail">user@email.com</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+          <a href="catalog.html" class="btn btn-primary">🎨 Browse Colors</a>
+          <a href="reservation.html" class="btn btn-outline">+ New Reservation</a>
+        </div>
+      </div>
+
+      <div class="dash-layout">
+        <!-- Sidebar -->
+        <aside class="dash-sidebar">
+          <div class="user-profile-card">
+            <div class="user-avatar-lg" id="sidebarAvatar">U</div>
+            <div style="font-weight:700;" id="sidebarName">User</div>
+            <div class="text-sm text-muted" id="sidebarRole">Member</div>
+            <div class="badge badge-success mt-2">✓ Verified</div>
+          </div>
+          <nav>
+            <div class="dash-nav-item active" id="nav-overview" onclick="showPanel('overview')">📊 Overview</div>
+            <div class="dash-nav-item" id="nav-reservations" onclick="showPanel('reservations')">📅 My Reservations</div>
+            <div class="dash-nav-item" id="nav-reviews" onclick="showPanel('reviews')">⭐ My Reviews</div>
+            <div class="dash-nav-item" id="nav-activity" onclick="showPanel('activity')">🕐 Activity Log</div>
+            <div class="dash-nav-item" id="nav-profile" onclick="showPanel('profile')">👤 My Profile</div>
+            <div class="divider"></div>
+            <div class="dash-nav-item" style="color:var(--danger);" onclick="Auth.logout()">🚪 Logout</div>
+          </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <div>
+          <!-- OVERVIEW Panel -->
+          <div class="section-panel active" id="panel-overview">
+            <!-- Stats Row -->
+            <div class="grid grid-4 mb-3 fade-up" id="userStatsGrid"></div>
+
+            <!-- Recent Reservations -->
+            <div class="card mb-3 fade-up">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
+                <h3 style="font-weight:700;">🗓️ Recent Reservations</h3>
+                <button class="btn btn-glass btn-sm" onclick="showPanel('reservations')">View All →</button>
+              </div>
+              <div id="recentReservations"></div>
+            </div>
+
+            <!-- Write a Review CTA -->
+            <div class="card fade-up" style="background:linear-gradient(135deg,rgba(124,58,237,0.15),rgba(236,72,153,0.1));">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+                <div>
+                  <h3 style="font-weight:700;margin-bottom:0.25rem;">⭐ Share Your Experience</h3>
+                  <p class="text-secondary text-sm">Leave a review for your recent color reservations and help others choose!</p>
+                </div>
+                <button class="btn btn-primary" onclick="showPanel('reviews')">Write Review</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RESERVATIONS Panel -->
+          <div class="section-panel" id="panel-reservations">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;" class="fade-up">
+              <h2 style="font-weight:800;font-size:1.3rem;">My Reservations</h2>
+              <a href="reservation.html" class="btn btn-primary btn-sm">+ New Reservation</a>
+            </div>
+            <div id="allReservationsList" class="flex flex-col gap-2"></div>
+            <div id="noReservations" class="hidden text-center" style="padding:3rem;">
+              <div style="font-size:3rem;">📅</div>
+              <h3 style="font-weight:700;margin:0.75rem 0 0.5rem;">No reservations yet</h3>
+              <p class="text-secondary mb-3">Start by browsing our color catalog and making your first reservation.</p>
+              <a href="catalog.html" class="btn btn-primary">Browse Colors</a>
+            </div>
+          </div>
+
+          <!-- REVIEWS Panel -->
+          <div class="section-panel" id="panel-reviews">
+            <h2 style="font-weight:800;font-size:1.3rem;margin-bottom:1.5rem;" class="fade-up">My Reviews</h2>
+
+            <!-- Write Review Card -->
+            <div class="card mb-3 fade-up">
+              <h3 style="font-weight:700;margin-bottom:1.25rem;">✍️ Write a Review</h3>
+              <div class="form-group">
+                <label class="form-label">Select Reservation</label>
+                <select class="form-control form-select" id="reviewReservation">
+                  <option value="">-- Pick a completed reservation --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Your Rating</label>
+                <div class="star-rating-input" style="display:flex;gap:6px;">
+                  <span class="star" style="font-size:2rem;cursor:pointer;">★</span>
+                  <span class="star" style="font-size:2rem;cursor:pointer;">★</span>
+                  <span class="star" style="font-size:2rem;cursor:pointer;">★</span>
+                  <span class="star" style="font-size:2rem;cursor:pointer;">★</span>
+                  <span class="star" style="font-size:2rem;cursor:pointer;">★</span>
+                  <input type="hidden" id="reviewRating" value="0"/>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Your Review</label>
+                <textarea class="form-control" id="reviewText" rows="4" placeholder="Share your experience with this color reservation..."></textarea>
+              </div>
+              <button class="btn btn-primary" onclick="submitReview()">Submit Review ★</button>
+            </div>
+
+            <!-- My Reviews List -->
+            <div id="myReviewsList" class="flex flex-col gap-2"></div>
+            <div id="noReviews" class="hidden text-center" style="padding:2rem;">
+              <div style="font-size:3rem;">⭐</div>
+              <h3 style="font-weight:700;margin:0.75rem 0 0.5rem;">No reviews yet</h3>
+              <p class="text-secondary">Complete a reservation to leave your first review!</p>
+            </div>
+          </div>
+
+          <!-- ACTIVITY Panel -->
+          <div class="section-panel" id="panel-activity">
+            <h2 style="font-weight:800;font-size:1.3rem;margin-bottom:1.5rem;" class="fade-up">Activity Log</h2>
+            <div class="card fade-up">
+              <div id="activityList"></div>
+            </div>
+          </div>
+
+          <!-- PROFILE Panel -->
+          <div class="section-panel" id="panel-profile">
+            <h2 style="font-weight:800;font-size:1.3rem;margin-bottom:1.5rem;" class="fade-up">My Profile</h2>
+            <div class="profile-form fade-up">
+              <div class="user-avatar-lg" id="profileAvatar" style="margin-bottom:1rem;">U</div>
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label class="form-label">Full Name</label>
+                  <input type="text" class="form-control" id="profileName" placeholder="Your name"/>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Phone Number</label>
+                  <input type="tel" class="form-control" id="profilePhone" placeholder="10-digit number"/>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control" id="profileEmail" disabled style="opacity:0.6;"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Bio / Description</label>
+                <textarea class="form-control" id="profileBio" rows="3" placeholder="Tell us about yourself..."></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">New Password (optional)</label>
+                <input type="password" class="form-control" id="profilePassword" placeholder="Leave blank to keep current"/>
+              </div>
+              <button class="btn btn-primary" onclick="saveProfile()">💾 Save Changes</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Login Modal -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">👋 Login to Dashboard</div>
+      <button class="modal-close" onclick="closeModal('loginModal')">✕</button>
+    </div>
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="loginEmail" placeholder="admin@colorhub.com" required/></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="loginPassword" placeholder="admin123" required/></div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Login</button>
+      <div style="margin-top:1rem;padding:0.75rem;background:rgba(124,58,237,0.1);border-radius:var(--radius-sm);font-size:0.8rem;color:var(--text-secondary);">Demo: admin@colorhub.com / admin123</div>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+<script>
+function showPanel(name) {
+  document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.dash-nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`panel-${name}`)?.classList.add('active');
+  document.getElementById(`nav-${name}`)?.classList.add('active');
+  if (name === 'reservations') renderAllReservations();
+  if (name === 'reviews') renderReviews();
+  if (name === 'activity') renderActivity();
+  if (name === 'profile') fillProfile();
+}
+
+function initDashboard() {
+  const user = CRS.currentUser;
+  if (!user) {
+    document.getElementById('authGate').style.display = 'flex';
+    document.getElementById('dashContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('authGate').style.display = 'none';
+  document.getElementById('dashContent').style.display = 'block';
+
+  // Fill user info
+  ['bannerAvatar','sidebarAvatar','profileAvatar'].forEach(id => { const e = document.getElementById(id); if(e) e.textContent = user.name.charAt(0).toUpperCase(); });
+  document.getElementById('bannerName').textContent = user.name;
+  document.getElementById('bannerEmail').textContent = user.email;
+  document.getElementById('sidebarName').textContent = user.name;
+  document.getElementById('sidebarRole').textContent = user.role === 'admin' ? '👑 Administrator' : '👤 Member';
+
+  // Hide admin nav if not admin
+  if (user.role !== 'admin') document.getElementById('nav-admin')?.classList.add('hidden');
+
+  renderUserStats();
+  renderRecentReservations();
+  setTimeout(initAnimations, 100);
+}
+
+function getUserReservations() {
+  if (!CRS.currentUser) return [];
+  return CRS.reservations.filter(r => CRS.currentUser.role === 'admin' || r.userId === CRS.currentUser.id);
+}
+
+function renderUserStats() {
+  const myRes = getUserReservations();
+  const totalSpent = myRes.reduce((s,r) => s + (r.total||0), 0);
+  const confirmed = myRes.filter(r => r.status === 'confirmed').length;
+  const myReviews = CRS.reviews.filter(r => r.userId === CRS.currentUser.id);
+
+  const grid = document.getElementById('userStatsGrid');
+  const stats = [
+    { label:'Total Reservations', value: myRes.length, icon:'📅', color:'purple' },
+    { label:'Active Bookings', value: confirmed, icon:'✅', color:'cyan' },
+    { label:'Total Spent', value: '₹'+totalSpent.toLocaleString('en-IN'), icon:'💰', color:'pink' },
+    { label:'Reviews Given', value: myReviews.length, icon:'⭐', color:'amber' },
+  ];
+  grid.innerHTML = stats.map(s => `
+    <div class="stat-card ${s.color} fade-up">
+      <div class="stat-icon" style="background:rgba(124,58,237,0.15);">${s.icon}</div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>`).join('');
+}
+
+function renderResCard(r) {
+  const c = CRS.getColorById(r.colorId);
+  const hexColor = r.colorHex || (c ? c.hex : '#888');
+  return `
+    <div class="res-card fade-in">
+      <div class="res-swatch" style="background:${hexColor};"></div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <div style="font-weight:700;">${r.colorName || (c ? c.name : 'Unknown Color')}</div>
+            <div class="text-sm text-muted">${formatDate(r.startDate)} → ${formatDate(r.endDate)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="res-status-${r.status||'confirmed'}">${(r.status||'confirmed').toUpperCase()}</div>
+            <div style="font-weight:700;color:var(--primary-light);margin-top:4px;">${formatCurrency(r.total||0)}</div>
+          </div>
+        </div>
+        <div class="flex gap-2 mt-2" style="flex-wrap:wrap;">
+          <span class="badge badge-primary">${r.quantity} unit${r.quantity>1?'s':''}</span>
+          <span class="badge badge-warning">📋 ${r.txnId || 'N/A'}</span>
+          ${r.status !== 'cancelled' ? `<button class="btn btn-danger btn-sm" onclick="cancelReservation('${r.id}')">Cancel</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderRecentReservations() {
+  const res = getUserReservations().slice(-3).reverse();
+  const el = document.getElementById('recentReservations');
+  if (!res.length) { el.innerHTML = '<p class="text-secondary text-center" style="padding:2rem;">No reservations yet. <a href="catalog.html" style="color:var(--primary-light)">Browse colors →</a></p>'; return; }
+  el.innerHTML = `<div class="flex flex-col gap-2">${res.map(renderResCard).join('')}</div>`;
+  setTimeout(initAnimations, 50);
+}
+
+function renderAllReservations() {
+  const res = getUserReservations().reverse();
+  const el = document.getElementById('allReservationsList');
+  const noEl = document.getElementById('noReservations');
+  if (!res.length) { noEl.classList.remove('hidden'); el.innerHTML = ''; return; }
+  noEl.classList.add('hidden');
+  el.innerHTML = res.map(renderResCard).join('');
+  setTimeout(initAnimations, 50);
+}
+
+function cancelReservation(id) {
+  const r = CRS.reservations.find(r => r.id === id);
+  if (!r) return;
+  r.status = 'cancelled';
+  CRS.save();
+  Toast.show('Cancelled', 'Reservation has been cancelled.', 'warning');
+  renderAllReservations();
+  renderRecentReservations();
+  renderUserStats();
+}
+
+function renderReviews() {
+  const myRes = getUserReservations().filter(r => r.status === 'confirmed');
+  const sel = document.getElementById('reviewReservation');
+  const myReviews = CRS.reviews.filter(r => r.userId === CRS.currentUser.id);
+
+  sel.innerHTML = '<option value="">-- Pick a completed reservation --</option>' +
+    myRes.map(r => `<option value="${r.id}">${r.colorName} (${formatDate(r.startDate)})</option>`).join('');
+
+  const listEl = document.getElementById('myReviewsList');
+  const noEl = document.getElementById('noReviews');
+  if (!myReviews.length) { noEl.classList.remove('hidden'); listEl.innerHTML = ''; return; }
+  noEl.classList.add('hidden');
+  listEl.innerHTML = myReviews.map(rv => {
+    const res = CRS.reservations.find(r => r.id === rv.reservationId);
+    const c = CRS.getColorById(rv.colorId);
+    return `
+      <div class="card fade-in">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:0.75rem;">
+          <div style="width:40px;height:40px;border-radius:10px;background:${rv.colorHex||'#888'};flex-shrink:0;"></div>
+          <div>
+            <div style="font-weight:700;font-size:0.9rem;">${rv.colorName}</div>
+            <div class="text-muted text-sm">${formatDate(rv.createdAt)}</div>
+          </div>
+          <div style="margin-left:auto;">${renderStars(rv.rating)}</div>
+        </div>
+        <p class="text-secondary" style="font-size:0.9rem;">"${rv.comment}"</p>
+      </div>`;
+  }).join('');
+  setTimeout(initAnimations, 50);
+}
+
+function submitReview() {
+  const resId = document.getElementById('reviewReservation').value;
+  const rating = +document.getElementById('reviewRating').value;
+  const comment = document.getElementById('reviewText').value.trim();
+
+  if (!resId) { Toast.show('Select Reservation', 'Please choose a reservation to review.', 'warning'); return; }
+  if (!rating) { Toast.show('Rate Required', 'Please give a star rating.', 'warning'); return; }
+  if (!comment) { Toast.show('Comment Required', 'Please write a comment.', 'warning'); return; }
+  if (CRS.reviews.find(r => r.reservationId === resId && r.userId === CRS.currentUser.id)) {
+    Toast.show('Already Reviewed', 'You have already reviewed this reservation.', 'warning'); return;
+  }
+
+  const res = CRS.reservations.find(r => r.id === resId);
+  CRS.reviews.push({
+    id: genId(), userId: CRS.currentUser.id, reservationId: resId,
+    colorId: res?.colorId, colorName: res?.colorName, colorHex: res?.colorHex,
+    rating, comment, createdAt: new Date().toISOString()
+  });
+  CRS.save();
+
+  document.getElementById('reviewText').value = '';
+  document.getElementById('reviewRating').value = '0';
+  document.querySelectorAll('.star-rating-input .star').forEach(s => s.classList.remove('filled'));
+  document.getElementById('reviewReservation').value = '';
+
+  Toast.show('Review Submitted! ⭐', 'Thank you for your feedback!', 'success');
+  renderReviews();
+  renderUserStats();
+}
+
+function renderActivity() {
+  const myRes = getUserReservations();
+  const myReviews = CRS.reviews.filter(r => r.userId === CRS.currentUser.id);
+  const activities = [
+    ...myRes.map(r => ({ type: r.status === 'cancelled' ? 'cancelled' : 'reserved', date: r.createdAt, text: `Reserved <b>${r.colorName}</b>`, sub: `${formatDate(r.startDate)} → ${formatDate(r.endDate)}`, icon: r.status === 'cancelled' ? '❌' : '🎨', bg: r.status === 'cancelled' ? 'rgba(239,68,68,0.15)' : 'rgba(124,58,237,0.15)' })),
+    ...myReviews.map(r => ({ type: 'review', date: r.createdAt, text: `Reviewed <b>${r.colorName}</b>`, sub: `${r.rating}★ — "${r.comment.slice(0,40)}..."`, icon: '⭐', bg: 'rgba(245,158,11,0.15)' })),
+  ].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+  const el = document.getElementById('activityList');
+  if (!activities.length) { el.innerHTML = '<p class="text-secondary text-center" style="padding:2rem;">No activity yet.</p>'; return; }
+  el.innerHTML = activities.map(a => `
+    <div class="activity-item fade-in">
+      <div class="activity-icon" style="background:${a.bg};">${a.icon}</div>
+      <div style="flex:1;">
+        <div style="font-size:0.9rem;" >${a.text}</div>
+        <div class="text-sm text-muted">${a.sub}</div>
+      </div>
+      <div class="text-sm text-muted">${formatDate(a.date)}</div>
+    </div>`).join('');
+  setTimeout(initAnimations, 50);
+}
+
+function fillProfile() {
+  const u = CRS.currentUser;
+  document.getElementById('profileName').value = u.name || '';
+  document.getElementById('profileEmail').value = u.email || '';
+  document.getElementById('profilePhone').value = u.phone || '';
+  document.getElementById('profileBio').value = u.bio || '';
+}
+
+function saveProfile() {
+  const u = CRS.users.find(x => x.id === CRS.currentUser.id);
+  if (!u) return;
+  u.name = document.getElementById('profileName').value;
+  u.phone = document.getElementById('profilePhone').value;
+  u.bio = document.getElementById('profileBio').value;
+  const newPass = document.getElementById('profilePassword').value;
+  if (newPass.length >= 6) u.password = newPass;
+  CRS.currentUser = u;
+  sessionStorage.setItem('crs_session', JSON.stringify(u));
+  CRS.save();
+  Toast.show('Profile Saved!', 'Your profile has been updated.', 'success');
+  initDashboard();
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type="submit"]');
+  btn.textContent = '\u23f3 Logging in...'; btn.disabled = true;
+  const result = await Auth.login(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+  btn.textContent = 'Login'; btn.disabled = false;
+  if (result.ok) { closeModal('loginModal'); updateNavAuth(); initDashboard(); Toast.show('Welcome!', `Logged in as ${result.user.name}`, 'success'); }
+  else Toast.show('Login Failed', result.msg || 'Invalid credentials', 'error');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initDashboard();
+  initStarRatings();
+});
+</script>
+</body>
+</html>

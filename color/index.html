@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ColorHub – Premium Color Reservation System</title>
+  <meta name="description" content="Browse, reserve, and manage premium paint colors for interior design, painting, and product customization. Real-time availability, conflict-free booking."/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <style>
+    /* ---- Hero overrides ---- */
+    .hero { overflow: hidden; }
+    .hero-split { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; }
+    @media(max-width:900px){ .hero-split{ grid-template-columns:1fr; } .hero-visual{ display:none; } }
+
+    /* ---- Features ---- */
+    .feature-icon { width: 56px; height: 56px; border-radius: var(--radius-md); display:flex; align-items:center; justify-content:center; font-size:1.6rem; background: rgba(124,58,237,0.15); margin-bottom:1rem; transition: var(--transition); }
+    .card:hover .feature-icon { background: var(--gradient-btn); transform: scale(1.1); }
+
+    /* ---- Popular Colors Preview ---- */
+    .swatch-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+    .swatch-mini { width: 60px; height: 60px; border-radius: var(--radius-sm); flex-shrink: 0; cursor: pointer; transition: var(--transition); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .swatch-mini:hover { transform: scale(1.12) translateY(-4px); }
+
+    /* ---- How it works ---- */
+    .step-num { width: 48px; height: 48px; border-radius: 50%; background: var(--gradient-btn); display:flex; align-items:center; justify-content:center; font-family:'Outfit',sans-serif; font-size:1.2rem; font-weight:800; flex-shrink:0; box-shadow: var(--shadow-btn); }
+    .step-connector { flex: 1; height: 2px; background: linear-gradient(90deg, var(--primary), var(--secondary)); opacity: 0.3; }
+
+    /* ---- Testimonials ---- */
+    .testimonial-card { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding:1.75rem; transition: var(--transition); }
+    .testimonial-card:hover { border-color: var(--border-glow); transform: translateY(-4px); }
+    .testimonial-quote { font-size:1.05rem; color: var(--text-secondary); font-style:italic; line-height:1.7; margin-bottom:1.25rem; }
+    .testimonial-quote::before { content:'"'; font-size:2.5rem; color: var(--primary-light); font-style:normal; line-height:1; display:block; margin-bottom:0.25rem; }
+
+    /* ---- Pricing ---- */
+    .pricing-card { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-xl); padding:2rem; transition: var(--transition); position:relative; overflow:hidden; }
+    .pricing-card.popular { border-color: var(--primary); box-shadow: var(--shadow-card); }
+    .pricing-card.popular::before { content:'Most Popular'; position:absolute; top:1.25rem; right:1.25rem; background: var(--gradient-btn); color:#fff; font-size:0.75rem; font-weight:700; padding:0.25rem 0.75rem; border-radius:99px; }
+    .pricing-price { font-family:'Outfit',sans-serif; font-size:3rem; font-weight:900; }
+    .pricing-price sup { font-size:1.5rem; vertical-align:super; }
+    .pricing-period { color: var(--text-muted); font-size:0.85rem; margin-left:4px; }
+    .pricing-feature { display:flex; align-items:center; gap:10px; padding:0.5rem 0; font-size:0.9rem; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .pricing-feature:last-child { border-bottom: none; }
+    .pricing-feature .check { color: var(--success); font-size:1rem; }
+    .pricing-feature .cross { color: var(--text-muted); font-size:1rem; }
+
+    /* ---- CTA Banner ---- */
+    .cta-banner { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(236,72,153,0.2)); border: 1px solid var(--border-glow); border-radius: var(--radius-xl); padding: 4rem; text-align:center; position:relative; overflow:hidden; }
+    .cta-banner::before { content:''; position:absolute; top:-50%; left:-20%; width:200%; height:200%; background: conic-gradient(from 0deg, transparent 0%, rgba(124,58,237,0.05) 30%, transparent 60%); animation: spin 20s linear infinite; }
+
+    /* live counter */
+    .live-dot { width:8px; height:8px; border-radius:50%; background:#10b981; animation: pulse 1.5s infinite; display:inline-block; margin-right:6px; }
+  </style>
+</head>
+<body>
+<!-- Animated Background -->
+<div class="bg-animated">
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Navbar -->
+<nav class="navbar" id="mainNav">
+  <a href="index.html" class="nav-brand">
+    <div class="brand-dot"></div>
+    ColorHub
+  </a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link active" id="nav-home">Home</a>
+    <a href="catalog.html" class="nav-link" id="nav-catalog">Catalog</a>
+    <a href="combinations.html" class="nav-link" id="nav-combos">Combinations</a>
+    <a href="reservation.html" class="nav-link" id="nav-reserve">Reserve</a>
+    <a href="dashboard.html" class="nav-link" id="nav-dashboard">Dashboard</a>
+    <a href="admin.html" class="nav-link" id="nav-admin">Admin</a>
+  </div>
+  <div class="nav-actions">
+    <span id="backendBadge" style="font-size:0.72rem;color:var(--text-muted);display:none;">🔄</span>
+    <button class="btn btn-outline btn-sm" id="navLoginBtn" onclick="openModal('loginModal')">Login</button>
+    <button class="btn btn-primary btn-sm" id="navRegisterBtn" onclick="openModal('registerModal')">Get Started</button>
+    <div id="navUserMenu" class="hidden flex items-center gap-2">
+      <div class="nav-avatar" id="navAvatar" onclick="toggleUserDropdown()">U</div>
+      <div id="userDropdown" class="hidden" style="position:absolute;top:70px;right:1rem;background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-md);padding:0.5rem;min-width:180px;z-index:200;">
+        <div style="padding:0.75rem 1rem;border-bottom:1px solid var(--border-glass);">
+          <div class="font-bold" id="dropdownName">User</div>
+          <div class="text-sm text-muted" id="dropdownEmail">user@email.com</div>
+        </div>
+        <a href="dashboard.html" class="sidebar-link" style="border-radius:var(--radius-sm);">🏠 Dashboard</a>
+        <a href="admin.html" class="sidebar-link" id="adminNavLink" style="border-radius:var(--radius-sm);">⚙️ Admin Panel</a>
+        <div class="sidebar-link" style="color:var(--danger);border-radius:var(--radius-sm);" onclick="Auth.logout()">🚪 Logout</div>
+      </div>
+    </div>
+    <button class="nav-toggle" id="navToggle">☰</button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobileMenu">
+  <a href="index.html" class="nav-link active">Home</a>
+  <a href="catalog.html" class="nav-link">Catalog</a>
+  <a href="combinations.html" class="nav-link">Combinations</a>
+  <a href="reservation.html" class="nav-link">Reserve</a>
+  <a href="dashboard.html" class="nav-link">Dashboard</a>
+  <a href="admin.html" class="nav-link">Admin</a>
+  <div class="mobile-actions">
+    <button class="btn btn-outline" onclick="openModal('loginModal')">Login</button>
+    <button class="btn btn-primary" onclick="openModal('registerModal')">Get Started</button>
+  </div>
+</div>
+
+<!-- ==================== HERO ==================== -->
+<section class="hero section">
+  <div class="container">
+    <div class="hero-split">
+      <div class="hero-content fade-up">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span class="live-dot"></span> Live availability tracking
+        </div>
+        <h1 class="hero-title">
+          Reserve Your<br/>
+          Perfect <span class="gradient-text">Color</span><br/>
+          Today
+        </h1>
+        <p class="hero-subtitle">Browse 100+ premium paint colors, check real-time availability, and book conflict-free reservations for interiors, paintings & product design.</p>
+        <div class="hero-actions">
+          <a href="catalog.html" class="btn btn-primary btn-lg">🎨 Explore Colors</a>
+          <button class="btn btn-outline btn-lg" onclick="openModal('registerModal')">✨ Get Started Free</button>
+        </div>
+        <div class="hero-stats">
+          <div>
+            <div class="hero-stat-num gradient-text" id="statColors">20+</div>
+            <div class="hero-stat-label">Premium Colors</div>
+          </div>
+          <div>
+            <div class="hero-stat-num gradient-text" id="statReservations">500+</div>
+            <div class="hero-stat-label">Reservations Made</div>
+          </div>
+          <div>
+            <div class="hero-stat-num gradient-text">4.9★</div>
+            <div class="hero-stat-label">Average Rating</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero Visual -->
+      <div class="hero-visual flex justify-center fade-in">
+        <div style="position:relative; width:420px; height:420px;">
+          <div class="color-wheel-wrap" style="width:420px;height:420px;"></div>
+          <!-- Floating color cards -->
+          <div style="position:absolute;top:10%;left:-30%;background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-md);padding:0.75rem 1rem;display:flex;align-items:center;gap:10px;backdrop-filter:blur(10px);animation:float1 5s ease-in-out infinite;">
+            <div style="width:32px;height:32px;border-radius:8px;background:#DC143C;"></div>
+            <div><div style="font-weight:700;font-size:0.85rem;">Crimson Sunset</div><div style="font-size:0.75rem;color:var(--success);">✓ Available</div></div>
+          </div>
+          <div style="position:absolute;bottom:15%;right:-25%;background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-md);padding:0.75rem 1rem;display:flex;align-items:center;gap:10px;backdrop-filter:blur(10px);animation:float2 6s ease-in-out infinite;">
+            <div style="width:32px;height:32px;border-radius:8px;background:#9B59B6;"></div>
+            <div><div style="font-weight:700;font-size:0.85rem;">Royal Amethyst</div><div style="font-size:0.75rem;color:var(--accent);">★ 4.9 rating</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Swatch Strip -->
+    <div class="fade-up" style="margin-top:3rem;">
+      <p class="text-sm text-muted mb-2">🔥 Trending colors this week:</p>
+      <div class="swatch-strip" id="swatchStrip"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FEATURES ==================== -->
+<section class="section">
+  <div class="container">
+    <div class="section-header fade-up">
+      <div class="section-tag">Why ColorHub?</div>
+      <h2 class="section-title">Everything you need to <span class="gradient-text">manage colors</span></h2>
+      <p class="section-subtitle">A complete color reservation platform built for designers, painters, and manufacturers.</p>
+    </div>
+    <div class="grid grid-3" id="featuresGrid">
+      <!-- populated by JS -->
+    </div>
+  </div>
+</section>
+
+<!-- ==================== HOW IT WORKS ==================== -->
+<section class="section" style="background: linear-gradient(180deg,transparent,rgba(124,58,237,0.05),transparent);">
+  <div class="container">
+    <div class="section-header fade-up">
+      <div class="section-tag">Process</div>
+      <h2 class="section-title">How it <span class="gradient-text">works</span></h2>
+    </div>
+    <div style="display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;" class="fade-up">
+      <div style="flex:1;min-width:200px;text-align:center;">
+        <div class="step-num" style="margin:0 auto 1rem;">1</div>
+        <h3 style="font-weight:700;margin-bottom:0.5rem;">Browse Catalog</h3>
+        <p class="text-secondary text-sm">Explore 100+ premium colors with advanced filters and live search.</p>
+      </div>
+      <div class="step-connector" style="flex:0.3;"></div>
+      <div style="flex:1;min-width:200px;text-align:center;">
+        <div class="step-num" style="margin:0 auto 1rem;">2</div>
+        <h3 style="font-weight:700;margin-bottom:0.5rem;">Check Availability</h3>
+        <p class="text-secondary text-sm">Real-time conflict detection ensures your dates are always clear.</p>
+      </div>
+      <div class="step-connector" style="flex:0.3;"></div>
+      <div style="flex:1;min-width:200px;text-align:center;">
+        <div class="step-num" style="margin:0 auto 1rem;">3</div>
+        <h3 style="font-weight:700;margin-bottom:0.5rem;">Reserve & Pay</h3>
+        <p class="text-secondary text-sm">Secure your booking with Razorpay payment integration.</p>
+      </div>
+      <div class="step-connector" style="flex:0.3;"></div>
+      <div style="flex:1;min-width:200px;text-align:center;">
+        <div class="step-num" style="margin:0 auto 1rem;">4</div>
+        <h3 style="font-weight:700;margin-bottom:0.5rem;">Rate & Review</h3>
+        <p class="text-secondary text-sm">Share your experience and help others choose the perfect color.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== POPULAR COLORS ==================== -->
+<section class="section">
+  <div class="container">
+    <div class="section-header fade-up">
+      <div class="section-tag">Popular</div>
+      <h2 class="section-title">Top <span class="gradient-text">Trending</span> Colors</h2>
+      <p class="section-subtitle">Our most reserved and highest-rated colors this season.</p>
+    </div>
+    <div class="grid grid-4" id="popularColorsGrid"></div>
+    <div class="text-center mt-4 fade-up">
+      <a href="catalog.html" class="btn btn-outline btn-lg">View All 20+ Colors →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TESTIMONIALS ==================== -->
+<!-- <section class="section" style="background: linear-gradient(180deg,transparent,rgba(6,182,212,0.04),transparent);">
+  <div class="container">
+    <div class="section-header fade-up">
+      <div class="section-tag">Reviews</div>
+      <h2 class="section-title">Loved by <span class="gradient-text">professionals</span></h2>
+    </div>
+    <div class="grid grid-3" id="testimonialsGrid"></div>
+  </div>
+</section> -->
+
+<!-- ==================== PRICING ==================== -->
+<!-- <section class="section">
+  <div class="container">
+    <div class="section-header fade-up">
+      <div class="section-tag">Pricing</div>
+      <h2 class="section-title">Simple, <span class="gradient-text">transparent</span> pricing</h2>
+    </div>
+    <div class="grid grid-3" id="pricingGrid"></div>
+  </div>
+</section> -->
+
+<!-- ==================== CTA ==================== -->
+<section class="section">
+  <div class="container">
+    <div class="cta-banner fade-up">
+      <div style="position:relative;z-index:1;">
+        <div class="section-tag" style="margin-bottom:1rem;">Get Started Today</div>
+        <h2 class="section-title" style="margin-bottom:1rem;">Ready to reserve your <span class="gradient-text">perfect color?</span></h2>
+        <p class="text-secondary" style="margin-bottom:2rem;max-width:500px;margin-left:auto;margin-right:auto;">Join thousands of designers and painters who trust ColorHub for their color reservations.</p>
+        <div class="flex justify-center gap-2" style="flex-wrap:wrap;">
+          <button class="btn btn-primary btn-lg" onclick="openModal('registerModal')">🚀 Create Free Account</button>
+          <a href="catalog.html" class="btn btn-outline btn-lg">🎨 Browse Colors</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FOOTER ==================== -->
+<footer class="footer">
+  <div class="container">
+    <div class="grid grid-4" style="gap:2rem;">
+      <div>
+        <div class="footer-brand">🎨 ColorHub</div>
+        <p class="footer-desc">The premium color reservation platform for designers, painters & manufacturers.</p>
+        <div class="social-links mt-3">
+          <div class="social-btn" title="Twitter">𝕏</div>
+          <div class="social-btn" title="LinkedIn">in</div>
+          <div class="social-btn" title="Instagram">📷</div>
+          <div class="social-btn" title="GitHub">🐙</div>
+        </div>
+      </div>
+      <div>
+        <div class="footer-heading">Navigation</div>
+        <div class="footer-links">
+          <a href="index.html">Home</a>
+          <a href="catalog.html">Color Catalog</a>
+          <a href="reservation.html">Make Reservation</a>
+          <a href="dashboard.html">Dashboard</a>
+        </div>
+      </div>
+      <div>
+        <div class="footer-heading">Features</div>
+        <div class="footer-links">
+          <a href="#">Real-time Availability</a>
+          <a href="#">Payment Integration</a>
+          <a href="#">Review System</a>
+          <a href="#">Admin Dashboard</a>
+        </div>
+      </div>
+      <div>
+        <div class="footer-heading">Contact</div>
+        <div class="footer-links">
+          <a href="#">📧 support@colorhub.in</a>
+          <a href="#">📞 +91 98765 43210</a>
+          <a href="#">📍 Madurai, Tamil Nadu</a>
+          <a href="#">🕐 Mon–Sat, 9AM–6PM</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-copy">© 2025 ColorHub Final Year Project | 23COS148 Sahith Hasan | B.Sc. Computer Science, The American College, Madurai</div>
+      <!-- <div class="footer-copy">MIT License · Privacy Policy · Terms of Service</div> -->
+    </div>
+  </div>
+</footer>
+
+<!-- ==================== LOGIN MODAL ==================== -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">👋 Welcome Back</div>
+      <button class="modal-close" onclick="closeModal('loginModal')">✕</button>
+    </div>
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" id="loginEmail" placeholder="you@example.com" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-control" id="loginPassword" placeholder="Your password" required/>
+      </div>
+      <div class="flex justify-between items-center mb-3">
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;cursor:pointer;">
+          <input type="checkbox" style="accent-color:var(--primary);"/> Remember me
+        </label>
+        <span style="font-size:0.85rem;color:var(--primary-light);cursor:pointer;">Forgot password?</span>
+      </div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Login to ColorHub</button>
+      <div class="divider-text mt-3 mb-3">or</div>
+      <p class="text-center text-sm text-secondary">Don't have an account? <span style="color:var(--primary-light);cursor:pointer;font-weight:600;" onclick="closeModal('loginModal');openModal('registerModal')">Sign up free</span></p>
+      <div style="margin-top:1rem;padding:0.75rem;background:rgba(124,58,237,0.1);border-radius:var(--radius-sm);font-size:0.8rem;color:var(--text-secondary);">
+        <b>Demo credentials:</b><br/>Admin: admin@colorhub.com / admin123
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== REGISTER MODAL ==================== -->
+<div class="modal-overlay" id="registerModal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-header">
+      <div class="modal-title">🎨 Create Account</div>
+      <button class="modal-close" onclick="closeModal('registerModal')">✕</button>
+    </div>
+    <form id="registerForm" onsubmit="handleRegister(event)">
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" class="form-control" id="regName" placeholder="Your name" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <input type="tel" class="form-control" id="regPhone" placeholder="10-digit number"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" id="regEmail" placeholder="you@example.com" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-control" id="regPassword" placeholder="Min. 6 characters" required minlength="6"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">I am a...</label>
+        <select class="form-control form-select" id="regRole">
+          <option value="user">Individual / Designer</option>
+          <option value="user">Interior Designer</option>
+          <option value="user">Painter</option>
+          <option value="user">Manufacturer</option>
+        </select>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer;margin-bottom:1.25rem;">
+        <input type="checkbox" required style="accent-color:var(--primary);"/> I agree to the Terms &amp; Privacy Policy
+      </label>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">🚀 Create My Account</button>
+      <p class="text-center text-sm text-secondary mt-3">Already have an account? <span style="color:var(--primary-light);cursor:pointer;font-weight:600;" onclick="closeModal('registerModal');openModal('loginModal')">Sign in</span></p>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+<script>
+// ---- Swatch Strip ----
+function renderSwatchStrip() {
+  const strip = document.getElementById('swatchStrip');
+  if (!strip) return;
+  const top = [...CRS.colors].sort((a,b) => b.popularity - a.popularity).slice(0, 12);
+  strip.innerHTML = top.map(c => `
+    <div class="swatch-mini" style="background:${c.hex};" title="${c.name}" onclick="window.location.href='catalog.html?color=${c.id}'"></div>
+  `).join('');
+}
+
+// ---- Features ----
+function renderFeatures() {
+  const grid = document.getElementById('featuresGrid');
+  if (!grid) return;
+  const features = [
+    { icon:'🔐', title:'Secure Authentication', desc:'JWT-powered login/register with role-based access control for users and admins.' },
+    { icon:'🎨', title:'Interactive Color Catalog', desc:'Browse 100+ premium colors with hex/RGB info, live search, and category filters.' },
+    { icon:'📅', title:'Real-time Availability', desc:'Instant conflict detection prevents double bookings using date-range validation.' },
+    { icon:'💳', title:'Razorpay Payments', desc:'India-friendly payment gateway with secure transaction processing and receipts.' },
+    { icon:'⭐', title:'Review & Rating System', desc:'Post-reservation reviews with star ratings and moderated community feedback.' },
+    { icon:'📊', title:'Admin Analytics', desc:'Comprehensive dashboard with revenue charts, popular colors, and user management.' },
+  ];
+  grid.innerHTML = features.map(f => `
+    <div class="card fade-up">
+      <div class="feature-icon">${f.icon}</div>
+      <h3 style="font-weight:700;margin-bottom:0.5rem;">${f.title}</h3>
+      <p class="text-secondary text-sm">${f.desc}</p>
+    </div>
+  `).join('');
+}
+
+// ---- Popular Colors ----
+function renderPopularColors() {
+  const grid = document.getElementById('popularColorsGrid');
+  if (!grid) return;
+  const top = [...CRS.colors].sort((a,b) => b.popularity - a.popularity).slice(0, 8);
+  grid.innerHTML = top.map(c => {
+    const avg = CRS.getColorAvgRating(c.id);
+    return `
+      <div class="color-card fade-up" onclick="window.location.href='reservation.html?color=${c.id}'">
+        <div class="color-card-swatch" style="background:${c.hex};"></div>
+        <div class="color-card-info">
+          <div class="flex items-center justify-between mb-1">
+            <div class="color-card-name">${c.name}</div>
+            <span class="badge badge-success">Available</span>
+          </div>
+          <div class="color-card-hex">${c.hex} · ${c.category}</div>
+          <div class="color-card-footer">
+            <div class="stars">${[1,2,3,4,5].map(i=>`<span class="star ${i<=Math.round(c.popularity/20)?'filled':''}">★</span>`).join('')}</div>
+            <div style="font-weight:700;color:var(--primary-light);">₹${c.price.toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ---- Testimonials ----
+function renderTestimonials() {
+  const grid = document.getElementById('testimonialsGrid');
+  if (!grid) return;
+  const reviews = [
+    { name:'Priya Sharma', role:'Interior Designer, Chennai', rating:5, text:'ColorHub revolutionized my design workflow. I can instantly check availability and reserve exclusive shades for client projects. The conflict prevention is a game-changer!', avatar:'P' },
+    { name:'Rajesh Kumar', role:'Painting Contractor, Bangalore', rating:5, text:'Booking paint colors has never been this smooth. The real-time availability system saved me from multiple scheduling disasters. Highly recommended!', avatar:'R' },
+    { name:'Ananya Patel', role:'Product Designer, Mumbai', rating:5, text:'The color catalog is stunning and the reservation process takes under 2 minutes. The admin dashboard gives me perfect control over all projects.', avatar:'A' },
+  ];
+  grid.innerHTML = reviews.map(r => `
+    <div class="testimonial-card fade-up">
+      <div class="stars mb-2">${[1,2,3,4,5].map(i=>`<span class="star filled">★</span>`).join('')}</div>
+      <p class="testimonial-quote">${r.text}</p>
+      <div class="flex items-center gap-2">
+        <div class="avatar">${r.avatar}</div>
+        <div>
+          <div class="font-bold text-sm">${r.name}</div>
+          <div class="text-muted text-sm">${r.role}</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ---- Pricing ----
+function renderPricing() {
+  const grid = document.getElementById('pricingGrid');
+  if (!grid) return;
+  const plans = [
+    { name:'Starter', price:0, period:'Free forever', color:'var(--accent)', features:[ ['5 reservations/month','check'], ['Basic color catalog','check'], ['Email notifications','check'], ['Community reviews','check'], ['Admin dashboard','cross'], ['Priority support','cross'] ] },
+    { name:'Professional', price:499, period:'/month', color:'var(--primary)', popular:true, features:[ ['Unlimited reservations','check'], ['Full color catalog','check'], ['SMS + Email alerts','check'], ['Priority reviews','check'], ['Analytics dashboard','check'], ['Priority support','check'] ] },
+    { name:'Enterprise', price:1999, period:'/month', color:'var(--secondary)', features:[ ['Unlimited reservations','check'], ['Custom color palette','check'], ['White-label reports','check'], ['Dedicated manager','check'], ['Custom integrations','check'], ['24/7 phone support','check'] ] },
+  ];
+  grid.innerHTML = plans.map(p => `
+    <div class="pricing-card fade-up ${p.popular?'popular':''}">
+      <div style="color:${p.color};font-weight:700;font-size:0.9rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;">${p.name}</div>
+      <div class="pricing-price"><sup>₹</sup>${p.price.toLocaleString('en-IN')}<span class="pricing-period">${p.period}</span></div>
+      <div class="divider"></div>
+      ${p.features.map(f=>`<div class="pricing-feature"><span class="${f[1]}">${f[1]==='check'?'✅':'❌'}</span> ${f[0]}</div>`).join('')}
+      <button class="btn ${p.popular?'btn-primary':'btn-outline'} w-full mt-3" style="justify-content:center;" onclick="openModal('registerModal')">${p.price===0?'Get Started Free':'Choose Plan'}</button>
+    </div>
+  `).join('');
+}
+
+// ---- Auth Handlers ----
+async function handleLogin(e) {
+  e.preventDefault();
+  const result = await Auth.login(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+  if (result.ok) {
+    closeModal('loginModal'); updateNavAuth();
+    Toast.show('Welcome back!', `Hello, ${result.user.name}!`, 'success');
+    setTimeout(() => window.location.href = result.user.role==='admin' ? 'admin.html' : 'dashboard.html', 1200);
+  } else { Toast.show('Login Failed', result.msg, 'error'); }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const result = await Auth.register({ name:document.getElementById('regName').value, email:document.getElementById('regEmail').value, password:document.getElementById('regPassword').value, phone:document.getElementById('regPhone').value });
+  if (result.ok) {
+    closeModal('registerModal'); updateNavAuth();
+    Toast.show('Account Created! 🎉', `Welcome to ColorHub, ${result.user.name}!`, 'success');
+    setTimeout(() => window.location.href = 'dashboard.html', 1200);
+  } else { Toast.show('Registration Failed', result.msg, 'error'); }
+}
+
+function toggleUserDropdown() {
+  const d = document.getElementById('userDropdown');
+  d.classList.toggle('hidden');
+  if (CRS.currentUser) {
+    document.getElementById('dropdownName').textContent = CRS.currentUser.name;
+    document.getElementById('dropdownEmail').textContent = CRS.currentUser.email;
+    if (CRS.currentUser.role !== 'admin') document.getElementById('adminNavLink').classList.add('hidden');
+  }
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#navUserMenu')) document.getElementById('userDropdown')?.classList.add('hidden');
+});
+
+// ---- Stats Counters ----
+function animateCounter(el, target) {
+  let start = 0, duration = 2000, step = target / (duration / 16);
+  const timer = setInterval(() => {
+    start = Math.min(start + step, target);
+    el.textContent = Math.floor(start) + '+';
+    if (start >= target) clearInterval(timer);
+  }, 16);
+}
+
+// ---- Init ----
+document.addEventListener('DOMContentLoaded', () => {
+  renderSwatchStrip();
+  renderFeatures();
+  renderPopularColors();
+  renderTestimonials();
+  renderPricing();
+
+  if (CRS.currentUser && CRS.currentUser.role !== 'admin') {
+    document.getElementById('nav-admin')?.classList.add('hidden');
+  }
+
+  // Animate stats after a delay
+  setTimeout(() => {
+    animateCounter(document.getElementById('statColors'), CRS.colors.length);
+    animateCounter(document.getElementById('statReservations'), 500 + CRS.reservations.length);
+  }, 1000);
+
+  // Re-init animations after dynamic content
+  setTimeout(initAnimations, 100);
+});
+</script>
+</body>
+</html>

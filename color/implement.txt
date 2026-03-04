@@ -1,0 +1,266 @@
+============================================================
+   ColorHub — Color Reservation System
+   HOW TO RUN THE CODE  |  Implementation Guide
+   Author : 23COS212 K. Dinesh Balaji
+   Date   : March 2026
+============================================================
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PRE-REQUISITES  (Install these before running)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Python 3.9 or higher
+     Download : https://www.python.org/downloads/
+     Check    : Open terminal → type: python --version
+
+  2. pip (Python package manager)
+     Comes bundled with Python 3.9+
+     Check : pip --version
+
+  3. A modern web browser
+     Chrome / Firefox / Edge (any will work)
+
+  4. Internet connection (only for Chart.js CDN + Google Fonts)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  PROJECT FOLDER STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  color/
+  ├── index.html          ← Landing / Home page
+  ├── catalog.html        ← Color Catalog
+  ├── reservation.html    ← Book a Color
+  ├── dashboard.html      ← User Dashboard
+  ├── combinations.html   ← Color Combination Tools
+  ├── admin.html          ← Admin Panel
+  ├── doc.md              ← Full Documentation
+  ├── implement.txt       ← This file
+  ├── .gitignore
+  ├── assets/
+  │   ├── css/styles.css
+  │   └── js/app.js
+  └── backend/
+      ├── app.py          ← Flask backend (main server)
+      ├── requirements.txt
+      ├── start_server.bat  ← Windows quick-start script
+      └── colorhub.db     ← Auto-created on first run
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 1 — OPEN TERMINAL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Windows:
+    Press  Win + R  →  type: cmd  →  press Enter
+    OR right-click Start → "Windows PowerShell"
+    OR open VS Code → Terminal → New Terminal
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 2 — NAVIGATE TO BACKEND FOLDER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  In the terminal, type:
+
+    cd "C:\Users\dines\Desktop\ex\main cos\color\backend"
+
+  Press Enter.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 3 — INSTALL PYTHON DEPENDENCIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Run this command ONCE (first time only):
+
+    pip install -r requirements.txt
+
+  This installs:
+    • flask
+    • flask-cors
+    • flask-jwt-extended
+    • flask-sqlalchemy
+    • werkzeug
+    • python-dotenv
+
+  Wait for all packages to finish installing.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 4 — START THE BACKEND SERVER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Option A — Run manually (Recommended):
+
+    python app.py
+
+  Option B — Double-click the batch file:
+
+    Double-click: backend\start_server.bat
+
+  ✅ You should see this output:
+
+    ✅  Database seeded — 30 colors, 1 users
+    🎨  ColorHub API starting on http://localhost:5000
+       Admin: admin@colorhub.com / admin123
+
+     * Running on http://0.0.0.0:5000
+     * Debug mode: on
+
+  ⚠  KEEP THIS TERMINAL OPEN. Do not close it.
+     The server must stay running while you use the app.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 5 — OPEN THE FRONTEND IN BROWSER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Open Google Chrome (or any browser) and go to:
+
+    Method A — Double-click index.html in File Explorer
+
+    Method B — Paste this into the browser address bar:
+      file:///C:/Users/dines/Desktop/ex/main%20cos/color/index.html
+
+  The homepage will load. You will see a green badge:
+    🟢 Live API  ← means backend is connected
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 6 — LOGIN CREDENTIALS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Admin Account (pre-seeded):
+    Email    : admin@colorhub.com
+    Password : admin123
+
+  Regular User:
+    Click "Register" on the homepage
+    Fill in Name, Email, Password (min 6 characters)
+    Click "Create Account"
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 7 — NAVIGATE THE PAGES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Page              File                 Who Can Access
+  ──────────────────────────────────────────────────────
+  Home              index.html           Everyone
+  Color Catalog     catalog.html         Everyone
+  Combinations      combinations.html    Everyone
+  Make Reservation  reservation.html     Login required
+  My Dashboard      dashboard.html       Login required
+  Admin Panel       admin.html           Admin only
+  ──────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 8 — MAKE A TEST RESERVATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Go to catalog.html
+  2. Click "Reserve" on any color card
+  3. Login if prompted
+  4. Select a Start Date (today or future)
+  5. Select an End Date (must be after start)
+  6. Enter Quantity (e.g., 1 or 2)
+  7. Choose Payment Method (UPI / Card / Cash)
+  8. Click "Confirm Reservation"
+  9. ✅ Success! Booking ID and Transaction ID appear
+  10. Go to dashboard.html → see your booking history
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 9 — ACCESS THE ADMIN PANEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Open admin.html
+  2. Click "Admin Login"
+  3. Email    : admin@colorhub.com
+     Password : admin123
+  4. Click "Login as Admin"
+  5. Admin Dashboard loads with:
+       📊 Overview & Charts   — Live stats + charts
+       🎨 Color Inventory     — Add/edit/delete colors
+       📅 All Reservations    — View/cancel bookings
+       👥 User Management     — Manage user accounts
+       ⭐ Reviews             — Moderate reviews
+       📈 Reports             — Export CSV / JSON / Print
+       ⚙️  Settings            — Platform configuration
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STEP 10 — VERIFY API IS WORKING (Optional)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Open a new terminal and run:
+
+    PowerShell:
+      Invoke-WebRequest -Uri "http://localhost:5000/api/health" `
+        -UseBasicParsing | Select-Object -ExpandProperty Content
+
+  Expected response:
+    {"data":{"colors":30,"reservations":0,"status":"ok",
+     "users":1,"version":"1.0"},"msg":"","ok":true}
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STOPPING THE SERVER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  In the terminal where python app.py is running:
+    Press  Ctrl + C
+
+  The server will stop gracefully.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Problem                       Solution
+  ─────────────────────────────────────────────────────────
+  ModuleNotFoundError           Run: pip install -r requirements.txt
+  Port 5000 already in use      Edit app.py last line: port=5001
+  colorhub.db locked            Close SQLite viewers; restart app.py
+  Login fails — "Invalid creds" Check backend terminal is running
+  🟡 Offline Mode badge          Backend not running; start python app.py
+  Charts not loading            Check internet (Chart.js loads from CDN)
+  Admin says "Not Admin"        Use admin@colorhub.com, not a user account
+  ─────────────────────────────────────────────────────────
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  QUICK REFERENCE — API Endpoints
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Base URL : http://localhost:5000
+
+  GET  /api/health                  → Server health check
+  POST /api/auth/register           → Create new account
+  POST /api/auth/login              → Login, receive JWT token
+  GET  /api/colors                  → List all colors
+  POST /api/reservations            → Create a reservation
+  GET  /api/reservations            → My reservations (JWT)
+  POST /api/combinations/generate   → Generate color scheme
+  GET  /api/admin/stats             → Admin statistics (Admin JWT)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  DEFAULT ACCOUNTS SUMMARY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Role     Email                   Password   Access
+  ───────────────────────────────────────────────────────
+  Admin    admin@colorhub.com      admin123   Full access
+  User     (register your own)     any ≥ 6    User access
+  ───────────────────────────────────────────────────────
+
+
+============================================================
+  End of Implementation Guide
+  ColorHub v1.0  |  23COS212 K. Dinesh Balaji
+============================================================

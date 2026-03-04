@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Make a Reservation – ColorHub</title>
+  <meta name="description" content="Reserve your perfect color with real-time availability checking and conflict-free booking."/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <style>
+    .res-layout { display:grid; grid-template-columns: 1fr 380px; gap:2rem; align-items:start; }
+    @media(max-width:900px){ .res-layout{ grid-template-columns:1fr; } }
+
+    .step-indicator { display:flex; align-items:center; gap:0; margin-bottom:2.5rem; }
+    .step-item { display:flex; align-items:center; gap:8px; flex:1; }
+    .step-bubble { width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;flex-shrink:0;transition:var(--transition); }
+    .step-bubble.done { background:var(--success);color:#fff; }
+    .step-bubble.active { background:var(--gradient-btn);color:#fff;box-shadow:var(--shadow-btn); }
+    .step-bubble.pending { background:var(--bg-glass);color:var(--text-muted);border:1.5px solid var(--border-glass); }
+    .step-label { font-size:0.8rem;font-weight:600; }
+    .step-line { flex:1;height:2px;background:var(--border-glass);margin:0 0.5rem; }
+    .step-line.done { background: var(--gradient-btn); }
+
+    .color-selector-card { background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem; }
+    .selected-color-preview { height:200px;border-radius:var(--radius-md);position:relative;overflow:hidden;transition:var(--transition-slow);box-shadow:0 8px 32px rgba(0,0,0,0.4); }
+    .selected-color-preview::after { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.15) 0%,transparent 50%); }
+    .color-select-btn { display:flex;align-items:center;gap:10px;padding:0.85rem 1rem;background:var(--bg-glass);border:1.5px solid var(--border-glass);border-radius:var(--radius-sm);cursor:pointer;transition:var(--transition);width:100%;margin-top:1rem; }
+    .color-select-btn:hover { border-color:var(--primary); }
+    .color-select-btn .dot { width:24px;height:24px;border-radius:6px;flex-shrink:0; }
+
+    .summary-card { background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:1.75rem;position:sticky;top:90px; }
+    .summary-swatch { height:120px;border-radius:var(--radius-md);margin-bottom:1.25rem;position:relative;overflow:hidden; }
+    .summary-swatch::after { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.2) 0%,transparent 50%); }
+    .summary-row { display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid rgba(255,255,255,0.04); }
+    .summary-row:last-child { border-bottom:none; }
+    .summary-total { display:flex;justify-content:space-between;align-items:center;padding:1rem;background:rgba(124,58,237,0.12);border-radius:var(--radius-md);margin-top:0.75rem; }
+
+    .cal-nav-btn { background:var(--bg-glass);border:1px solid var(--border-glass);border-radius:var(--radius-sm);color:var(--text-primary);cursor:pointer;padding:0.4rem 0.75rem;font-size:0.9rem;transition:var(--transition); }
+    .cal-nav-btn:hover { background:var(--bg-glass-hover); }
+
+    .payment-method { display:flex;align-items:center;gap:12px;padding:1rem;background:var(--bg-glass);border:1.5px solid var(--border-glass);border-radius:var(--radius-md);cursor:pointer;transition:var(--transition);margin-bottom:0.75rem; }
+    .payment-method:hover, .payment-method.selected { border-color:var(--primary);background:rgba(124,58,237,0.08); }
+    .payment-method input { accent-color:var(--primary); }
+
+    .availability-badge { display:inline-flex;align-items:center;gap:6px;padding:0.35rem 0.85rem;border-radius:99px;font-size:0.82rem;font-weight:700; }
+    .avail-ok { background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.3); }
+    .avail-no { background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.3); }
+
+    .success-anim { text-align:center;padding:2rem; }
+    .success-icon { font-size:5rem;animation:bounce 0.8s ease; }
+    @keyframes bounce { 0%{transform:scale(0.5);opacity:0;} 70%{transform:scale(1.1);} 100%{transform:scale(1);opacity:1;} }
+  </style>
+</head>
+<body>
+<div class="bg-animated"><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Navbar -->
+<nav class="navbar" id="mainNav">
+  <a href="index.html" class="nav-brand"><div class="brand-dot"></div>ColorHub</a>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="catalog.html" class="nav-link">Catalog</a>
+    <a href="reservation.html" class="nav-link active">Reserve</a>
+    <a href="dashboard.html" class="nav-link">Dashboard</a>
+    <a href="admin.html" class="nav-link">Admin</a>
+  </div>
+  <div class="nav-actions">
+    <button class="btn btn-outline btn-sm" id="navLoginBtn" onclick="openModal('authGateModal')">Login</button>
+    <button class="btn btn-primary btn-sm" id="navRegisterBtn" onclick="openModal('authGateModal')">My Account</button>
+    <div id="navUserMenu" class="hidden flex items-center gap-2">
+      <div class="nav-avatar" id="navAvatar">U</div>
+    </div>
+  </div>
+</nav>
+
+<!-- Page Header -->
+<div class="page-header">
+  <div class="container">
+    <div class="section-tag">Conflict-Free Booking</div>
+    <h1 class="gradient-text mt-2">Make a Reservation</h1>
+    <p class="text-secondary mt-2">Check real-time availability and reserve your color in minutes</p>
+  </div>
+</div>
+
+<!-- Step Indicator -->
+<div class="container" style="padding-top:2rem;">
+  <div class="step-indicator" id="stepIndicator">
+    <div class="step-item">
+      <div class="step-bubble active" id="sb1">1</div>
+      <div class="step-label" id="sl1">Select Color</div>
+    </div>
+    <div class="step-line" id="line1"></div>
+    <div class="step-item">
+      <div class="step-bubble pending" id="sb2">2</div>
+      <div class="step-label text-muted" id="sl2">Choose Dates</div>
+    </div>
+    <div class="step-line" id="line2"></div>
+    <div class="step-item">
+      <div class="step-bubble pending" id="sb3">3</div>
+      <div class="step-label text-muted" id="sl3">Payment</div>
+    </div>
+    <div class="step-line" id="line3"></div>
+    <div class="step-item">
+      <div class="step-bubble pending" id="sb4">✓</div>
+      <div class="step-label text-muted" id="sl4">Confirmed</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Reservation Layout -->
+<div class="section" style="padding-top:1rem;">
+  <div class="container">
+    <div class="res-layout">
+      <!-- ---- LEFT: Steps ---- -->
+      <div>
+        <!-- STEP 1: Color Selection -->
+        <div id="step1panel" class="color-selector-card">
+          <h2 style="font-weight:700;font-size:1.1rem;margin-bottom:1.25rem;">Step 1: Choose Your Color</h2>
+          <div id="selectedColorPreview" class="selected-color-preview" style="background:#cccccc;"></div>
+          <div class="flex items-center justify-between mt-2">
+            <div>
+              <div style="font-weight:700;" id="selectedColorName">No color selected</div>
+              <div id="selectedColorHex" class="text-muted text-sm">Pick a color below</div>
+            </div>
+            <div id="selectedColorBadge"></div>
+          </div>
+
+          <!-- Color Grid Selector -->
+          <div style="margin-top:1.25rem;">
+            <div style="font-size:0.82rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.75rem;">Available Colors</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;" id="colorPickerGrid"></div>
+          </div>
+        </div>
+
+        <!-- STEP 2: Date Selection -->
+        <div id="step2panel" class="color-selector-card">
+          <h2 style="font-weight:700;font-size:1.1rem;margin-bottom:1.25rem;">Step 2: Select Your Dates</h2>
+          <div class="grid grid-2">
+            <div class="form-group">
+              <label class="form-label">Start Date</label>
+              <input type="date" class="form-control" id="startDate" onchange="checkAvailability()"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">End Date</label>
+              <input type="date" class="form-control" id="endDate" onchange="checkAvailability()"/>
+            </div>
+          </div>
+
+          <!-- Availability Status -->
+          <div id="availStatus" class="mt-2 hidden">
+            <div id="availBadge" class="availability-badge avail-ok">✓ Dates Available</div>
+            <p id="availMsg" class="text-sm text-secondary mt-1"></p>
+          </div>
+
+          <!-- Upcoming Reserved Dates -->
+          <div id="reservedDatesWrap" class="mt-3">
+            <div style="font-size:0.8rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.5rem;">Existing Reservations for this Color</div>
+            <div id="reservedDatesList" class="text-sm text-secondary">No existing reservations.</div>
+          </div>
+
+          <!-- Units -->
+          <div class="form-group mt-3">
+            <label class="form-label">Quantity (Litres / Units)</label>
+            <div style="display:flex;align-items:center;gap:1rem;">
+              <button type="button" class="btn btn-glass btn-sm" onclick="changeQty(-1)" style="width:36px;justify-content:center;">−</button>
+              <input type="number" class="form-control" id="quantity" value="1" min="1" max="50" style="text-align:center;width:80px;" onchange="updateSummary()"/>
+              <button type="button" class="btn btn-glass btn-sm" onclick="changeQty(1)" style="width:36px;justify-content:center;">+</button>
+              <span class="text-muted text-sm">units</span>
+            </div>
+          </div>
+
+          <!-- Notes -->
+          <div class="form-group">
+            <label class="form-label">Special Instructions (optional)</label>
+            <textarea class="form-control" id="notes" rows="3" placeholder="Any special requirements or notes..."></textarea>
+          </div>
+
+          <button class="btn btn-primary" id="proceedPayBtn" onclick="proceedToPayment()" disabled style="opacity:0.5;">Proceed to Payment →</button>
+        </div>
+
+        <!-- STEP 3: Payment -->
+        <div id="step3panel" class="color-selector-card hidden">
+          <h2 style="font-weight:700;font-size:1.1rem;margin-bottom:1.25rem;">Step 3: Payment Details</h2>
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" class="form-control" id="payName" placeholder="Your full name" id="payName"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email for Receipt</label>
+            <input type="email" class="form-control" id="payEmail" placeholder="your@email.com"/>
+          </div>
+
+          <div style="margin-bottom:1.25rem;">
+            <div class="form-label">Payment Method</div>
+            <div class="payment-method selected" id="pm-upi" onclick="selectPayment('upi')">
+              <input type="radio" name="payment" value="upi" checked/>
+              <span style="font-size:1.4rem;">📱</span>
+              <div><div style="font-weight:700;">UPI</div><div class="text-sm text-muted">Pay via PhonePe, GPay, Paytm</div></div>
+            </div>
+            <div class="payment-method" id="pm-card" onclick="selectPayment('card')">
+              <input type="radio" name="payment" value="card"/>
+              <span style="font-size:1.4rem;">💳</span>
+              <div><div style="font-weight:700;">Card (Debit/Credit)</div><div class="text-sm text-muted">Visa, Mastercard, Rupay</div></div>
+            </div>
+            <div class="payment-method" id="pm-netbanking" onclick="selectPayment('netbanking')">
+              <input type="radio" name="payment" value="netbanking"/>
+              <span style="font-size:1.4rem;">🏦</span>
+              <div><div style="font-weight:700;">Net Banking</div><div class="text-sm text-muted">All major banks supported</div></div>
+            </div>
+            <div class="payment-method" id="pm-cod" onclick="selectPayment('cod')">
+              <input type="radio" name="payment" value="cod"/>
+              <span style="font-size:1.4rem;">💵</span>
+              <div><div style="font-weight:700;">Pay at Delivery</div><div class="text-sm text-muted">Cash on delivery available</div></div>
+            </div>
+          </div>
+
+          <div id="upiFields">
+            <div class="form-group">
+              <label class="form-label">UPI ID</label>
+              <input type="text" class="form-control" id="upiId" placeholder="yourname@upi"/>
+            </div>
+          </div>
+          <div id="cardFields" class="hidden">
+            <div class="form-group">
+              <label class="form-label">Card Number</label>
+              <input type="text" class="form-control" placeholder="1234 5678 9012 3456" maxlength="19"/>
+            </div>
+            <div class="grid grid-2">
+              <div class="form-group"><label class="form-label">Expiry</label><input type="text" class="form-control" placeholder="MM/YY" maxlength="5"/></div>
+              <div class="form-group"><label class="form-label">CVV</label><input type="password" class="form-control" placeholder="•••" maxlength="3"/></div>
+            </div>
+          </div>
+
+          <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:var(--radius-md);padding:0.85rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:1.2rem;">🔒</span>
+            <div class="text-sm text-secondary">Your payment is secured with 256-bit SSL encryption. Powered by Razorpay.</div>
+          </div>
+          <button class="btn btn-primary btn-lg w-full" style="justify-content:center;" onclick="processPayment()">💳 Pay Now &amp; Confirm Reservation</button>
+          <button class="btn btn-glass w-full mt-2" style="justify-content:center;" onclick="goToStep(2)">← Back to Dates</button>
+        </div>
+      </div>
+
+      <!-- ---- RIGHT: Summary ---- -->
+      <div>
+        <div class="summary-card">
+          <h3 style="font-weight:700;margin-bottom:1.25rem;">📋 Reservation Summary</h3>
+          <div id="summarySwatchWrap" class="summary-swatch" style="background:#ccc;"></div>
+          <div id="summaryColorName" style="font-weight:700;font-size:1.1rem;margin-bottom:0.25rem;">—</div>
+          <div id="summaryColorHex" class="text-muted text-sm mb-2">Select a color</div>
+          <div class="divider"></div>
+          <div class="summary-row"><span class="text-muted text-sm">Category</span><span id="summCat">—</span></div>
+          <div class="summary-row"><span class="text-muted text-sm">Start Date</span><span id="summStart">—</span></div>
+          <div class="summary-row"><span class="text-muted text-sm">End Date</span><span id="summEnd">—</span></div>
+          <div class="summary-row"><span class="text-muted text-sm">Duration</span><span id="summDuration">—</span></div>
+          <div class="summary-row"><span class="text-muted text-sm">Quantity</span><span id="summQty">1 unit</span></div>
+          <div class="summary-row"><span class="text-muted text-sm">Unit Price</span><span id="summUnitPrice">—</span></div>
+          <div class="summary-total">
+            <span style="font-weight:700;">Total Amount</span>
+            <span style="font-size:1.4rem;font-weight:900;color:var(--primary-light);" id="summTotal">₹0</span>
+          </div>
+
+          <!-- Inclusions -->
+          <div style="margin-top:1.25rem;">
+            <div class="text-sm font-semibold mb-2">✅ What's included:</div>
+            <div class="text-sm text-secondary" style="line-height:2;">🎨 Premium color reservation<br/>📅 Date conflict prevention<br/>📧 Email confirmation<br/>⭐ Post-reservation review access<br/>🔄 Free cancellation (48hr)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="success-anim">
+      <div class="success-icon">🎉</div>
+      <h2 style="font-family:'Outfit',sans-serif;font-size:1.8rem;font-weight:800;margin-bottom:0.5rem;">Booking Confirmed!</h2>
+      <p class="text-secondary mb-3">Your color reservation has been successfully processed.</p>
+      <div id="confirmDetails" style="background:var(--bg-glass);border-radius:var(--radius-md);padding:1rem;text-align:left;margin-bottom:1.5rem;"></div>
+      <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;">
+        <a href="dashboard.html" class="btn btn-primary">📊 View Dashboard</a>
+        <a href="catalog.html" class="btn btn-outline">🎨 Browse More Colors</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Auth Gate Modal -->
+<div class="modal-overlay" id="authGateModal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">🔐 Login Required</div>
+      <button class="modal-close" onclick="closeModal('authGateModal')">✕</button>
+    </div>
+    <p class="text-secondary mb-3">Please login to make a reservation.</p>
+    <form onsubmit="handleAuthLogin(event)">
+      <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="agEmail" placeholder="admin@colorhub.com" required/></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="agPass" placeholder="admin123" required/></div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">Login & Continue</button>
+      <div style="margin-top:1rem;padding:0.75rem;background:rgba(124,58,237,0.1);border-radius:var(--radius-sm);font-size:0.8rem;color:var(--text-secondary);">Demo: admin@colorhub.com / admin123</div>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/app.js"></script>
+<script>
+let selectedColor = null;
+let currentStep = 1;
+let isAvailable = false;
+let selectedPayment = 'upi';
+
+// ---- Render Color Picker ----
+function renderColorPicker() {
+  const grid = document.getElementById('colorPickerGrid');
+  grid.innerHTML = CRS.colors.map(c => `
+    <div title="${c.name} – ${c.hex}" style="width:48px;height:48px;background:${c.hex};border-radius:10px;cursor:pointer;transition:all 0.2s;box-shadow:0 3px 10px rgba(0,0,0,0.3);position:relative;"
+      onclick="selectColor(${c.id})"
+      id="cpBtn_${c.id}"
+      onmouseover="this.style.transform='scale(1.2) translateY(-3px)'"
+      onmouseout="this.style.transform='scale(1)'">
+    </div>
+  `).join('');
+}
+
+function selectColor(id) {
+  selectedColor = CRS.getColorById(id);
+  if (!selectedColor) return;
+
+  // Update preview
+  document.getElementById('selectedColorPreview').style.background = `linear-gradient(135deg, ${selectedColor.hex}, ${selectedColor.hex}cc)`;
+  document.getElementById('selectedColorName').textContent = selectedColor.name;
+  document.getElementById('selectedColorHex').textContent = `${selectedColor.hex} · ${selectedColor.rgb}`;
+  document.getElementById('selectedColorBadge').innerHTML = `<span class="badge badge-success">✓ Available</span>`;
+
+  // Highlight selected
+  document.querySelectorAll('[id^="cpBtn_"]').forEach(b => b.style.outline = 'none');
+  const btn = document.getElementById(`cpBtn_${id}`);
+  if (btn) btn.style.outline = '3px solid #fff';
+
+  updateSummary();
+  loadReservedDates();
+
+  Toast.show('Color Selected', `${selectedColor.name} is ready to reserve!`, 'info');
+}
+
+function loadReservedDates() {
+  if (!selectedColor) return;
+  const reservations = CRS.getColorReservations(selectedColor.id);
+  const el = document.getElementById('reservedDatesList');
+  if (!reservations.length) {
+    el.textContent = '✅ No existing reservations for this color.';
+    el.style.color = 'var(--success)';
+  } else {
+    el.innerHTML = reservations.map(r =>
+      `<div class="badge badge-danger" style="margin:2px;">${formatDate(r.startDate)} – ${formatDate(r.endDate)}</div>`
+    ).join(' ');
+  }
+}
+
+function checkAvailability() {
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value;
+  if (!selectedColor || !s || !e) return;
+  if (new Date(e) <= new Date(s)) { Toast.show('Invalid Dates', 'End date must be after start date.', 'warning'); return; }
+
+  const status = document.getElementById('availStatus');
+  const badge = document.getElementById('availBadge');
+  const msg = document.getElementById('availMsg');
+
+  isAvailable = CRS.isColorAvailable(selectedColor.id, s, e);
+  status.classList.remove('hidden');
+
+  if (isAvailable) {
+    badge.className = 'availability-badge avail-ok';
+    badge.textContent = '✓ Dates Available!';
+    msg.textContent = 'Great! Your selected dates are free. Proceed to reserve.';
+    document.getElementById('proceedPayBtn').disabled = false;
+    document.getElementById('proceedPayBtn').style.opacity = '1';
+  } else {
+    badge.className = 'availability-badge avail-no';
+    badge.textContent = '✗ Dates Unavailable';
+    msg.textContent = 'This color is already reserved for some of these dates. Please choose different dates.';
+    document.getElementById('proceedPayBtn').disabled = true;
+    document.getElementById('proceedPayBtn').style.opacity = '0.5';
+  }
+  updateSummary();
+}
+
+function changeQty(delta) {
+  const el = document.getElementById('quantity');
+  el.value = Math.max(1, Math.min(50, +el.value + delta));
+  updateSummary();
+}
+
+function updateSummary() {
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value;
+  const qty = +document.getElementById('quantity').value || 1;
+
+  if (selectedColor) {
+    document.getElementById('summarySwatchWrap').style.background = `linear-gradient(135deg, ${selectedColor.hex}, ${selectedColor.hex}aa)`;
+    document.getElementById('summaryColorName').textContent = selectedColor.name;
+    document.getElementById('summaryColorHex').textContent = selectedColor.hex;
+    document.getElementById('summCat').textContent = selectedColor.category;
+    document.getElementById('summUnitPrice').textContent = formatCurrency(selectedColor.price);
+  }
+
+  if (s) document.getElementById('summStart').textContent = formatDate(s);
+  if (e) document.getElementById('summEnd').textContent = formatDate(e);
+
+  if (s && e && new Date(e) > new Date(s)) {
+    const days = Math.ceil((new Date(e) - new Date(s)) / (1000*60*60*24));
+    document.getElementById('summDuration').textContent = `${days} day${days>1?'s':''}`;
+    if (selectedColor) {
+      const total = selectedColor.price * qty * days;
+      document.getElementById('summTotal').textContent = formatCurrency(total);
+    }
+  }
+  document.getElementById('summQty').textContent = `${qty} unit${qty>1?'s':''}`;
+}
+
+function proceedToPayment() {
+  if (!CRS.currentUser) { openModal('authGateModal'); return; }
+  if (!selectedColor) { Toast.show('Select Color', 'Please choose a color first.', 'warning'); return; }
+  if (!isAvailable) { Toast.show('Unavailable', 'Selected dates are not available.', 'error'); return; }
+
+  // Pre-fill payment form
+  if (CRS.currentUser) {
+    document.getElementById('payName').value = CRS.currentUser.name;
+    document.getElementById('payEmail').value = CRS.currentUser.email;
+  }
+  goToStep(3);
+}
+
+function goToStep(n) {
+  currentStep = n;
+  document.getElementById('step3panel').classList.toggle('hidden', n < 3);
+  updateStepUI();
+}
+
+function updateStepUI() {
+  [1,2,3,4].forEach(i => {
+    const b = document.getElementById(`sb${i}`);
+    const l = document.getElementById(`sl${i}`);
+    if (!b) return;
+    if (i < currentStep) { b.className='step-bubble done'; b.textContent='✓'; }
+    else if (i === currentStep) { b.className='step-bubble active'; b.textContent=i; }
+    else { b.className='step-bubble pending'; b.textContent=i; }
+    if (l) l.style.color = i <= currentStep ? 'var(--text-primary)' : 'var(--text-muted)';
+  });
+  [1,2,3].forEach(i => {
+    const line = document.getElementById(`line${i}`);
+    if (line) line.classList.toggle('done', i < currentStep);
+  });
+}
+
+function selectPayment(method) {
+  selectedPayment = method;
+  ['upi','card','netbanking','cod'].forEach(m => document.getElementById(`pm-${m}`)?.classList.remove('selected'));
+  document.getElementById(`pm-${method}`)?.classList.add('selected');
+  document.getElementById('upiFields').classList.toggle('hidden', method !== 'upi');
+  document.getElementById('cardFields').classList.toggle('hidden', method !== 'card');
+  document.querySelectorAll('[name="payment"]').forEach(r => r.checked = r.value === method);
+}
+
+function processPayment() {
+  if (!CRS.currentUser) { openModal('authGateModal'); return; }
+
+  // Simulate payment processing
+  const loadBtn = document.querySelector('#step3panel .btn-primary');
+  loadBtn.textContent = '⏳ Processing...';
+  loadBtn.disabled = true;
+
+  setTimeout(() => {
+    // Create reservation
+    const s = document.getElementById('startDate').value;
+    const e = document.getElementById('endDate').value;
+    const qty = +document.getElementById('quantity').value || 1;
+    const days = Math.ceil((new Date(e) - new Date(s)) / (1000*60*60*24));
+    const total = selectedColor.price * qty * days;
+    const txnId = 'TXN' + Date.now();
+
+    const reservation = {
+      id: genId(),
+      userId: CRS.currentUser.id,
+      colorId: selectedColor.id,
+      colorName: selectedColor.name,
+      colorHex: selectedColor.hex,
+      startDate: s,
+      endDate: e,
+      quantity: qty,
+      total,
+      paymentMethod: selectedPayment,
+      txnId,
+      status: 'confirmed',
+      notes: document.getElementById('notes').value,
+      createdAt: new Date().toISOString()
+    };
+
+    CRS.reservations.push(reservation);
+    CRS.save();
+
+    // Show confirmation
+    document.getElementById('confirmDetails').innerHTML = `
+      <div class="summary-row"><span class="text-muted text-sm">Color</span><b>${selectedColor.name}</b></div>
+      <div class="summary-row"><span class="text-muted text-sm">Dates</span><b>${formatDate(s)} – ${formatDate(e)}</b></div>
+      <div class="summary-row"><span class="text-muted text-sm">Amount Paid</span><b style="color:var(--success);">${formatCurrency(total)}</b></div>
+      <div class="summary-row"><span class="text-muted text-sm">Transaction ID</span><b style="font-family:monospace;font-size:0.8rem;">${txnId}</b></div>
+    `;
+    openModal('confirmModal');
+
+    // Update step
+    currentStep = 4;
+    updateStepUI();
+
+    loadBtn.textContent = '💳 Pay Now & Confirm Reservation';
+    loadBtn.disabled = false;
+  }, 2200);
+}
+
+async function handleAuthLogin(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('[type="submit"]');
+  btn.textContent = '\u23f3 Logging in...'; btn.disabled = true;
+  const result = await Auth.login(document.getElementById('agEmail').value, document.getElementById('agPass').value);
+  btn.textContent = 'Login & Continue'; btn.disabled = false;
+  if (result.ok) { closeModal('authGateModal'); updateNavAuth(); Toast.show('Welcome!', `Logged in as ${result.user.name}`, 'success'); }
+  else Toast.show('Login Failed', result.msg || 'Invalid credentials', 'error');
+}
+
+// Set minimum date to today
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('startDate').min = today;
+  document.getElementById('endDate').min = today;
+
+  renderColorPicker();
+  updateStepUI();
+
+  // Auto-select color from URL
+  const params = new URLSearchParams(window.location.search);
+  const colorId = params.get('color');
+  if (colorId) { setTimeout(() => selectColor(+colorId), 200); }
+
+  // Auth gate
+  if (!CRS.currentUser) {
+    Toast.show('Login Required', 'Please login to make a reservation.', 'warning');
+  }
+});
+</script>
+</body>
+</html>
